@@ -15,6 +15,9 @@ def __getattr__(name: str):
     elif name in ("IntersectionSafetyFusion", "IntersectionSafetyFusionResult"):
         import ai.intersection_ai.safety_fusion as sf
         return getattr(sf, name)
+    elif name in ("PedestrianTrajectoryPredictor", "PedestrianPredictionResult", "PedestrianWaypoint", "PedestrianConflictAnalyzer"):
+        import ai.intersection_ai.pedestrian_predictor as pp
+        return getattr(pp, name)
     raise AttributeError(f"module {__name__!r} has no attribute {name!r}")
 
 __all__ = [
@@ -25,4 +28,8 @@ __all__ = [
     "GeometricConflictAnalyzer",
     "IntersectionSafetyFusion",
     "IntersectionSafetyFusionResult",
+    "PedestrianTrajectoryPredictor",
+    "PedestrianPredictionResult",
+    "PedestrianWaypoint",
+    "PedestrianConflictAnalyzer",
 ]

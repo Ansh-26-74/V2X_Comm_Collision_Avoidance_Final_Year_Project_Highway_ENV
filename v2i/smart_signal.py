@@ -36,6 +36,7 @@ class CyclePhase(str, Enum):
     # Phase 8: Emergency Termination & Recovery States
     EMERGENCY_TERMINATING = "EMERGENCY_TERMINATING"
     RECOVERY_ALL_RED = "RECOVERY_ALL_RED"
+    SOUTH_GREEN = "SOUTH_GREEN"
 
 
 # ─────────────────────────────────────────────────────────────────────────────
@@ -53,6 +54,7 @@ DEFAULT_PHASE_TIMINGS = {
     # Phase 8 Timings
     CyclePhase.EMERGENCY_TERMINATING: 3.0,
     CyclePhase.RECOVERY_ALL_RED: 1.0,
+    CyclePhase.SOUTH_GREEN: 6.0,
 }
 
 
@@ -153,7 +155,10 @@ class SmartTrafficSignal:
             - 'TERMINATING' during EMERGENCY_TERMINATING or RECOVERY_ALL_RED.
             - 'INACTIVE' during normal coordinated operation.
         """
-        if self.preemption_active or self._current_phase == CyclePhase.EMERGENCY_SOUTH_GREEN:
+        if (
+            self.preemption_active
+            or self._current_phase in (CyclePhase.EMERGENCY_SOUTH_GREEN, CyclePhase.SOUTH_GREEN)
+        ):
             return "ACTIVE"
         elif (
             self.emergency_terminating
@@ -217,6 +222,11 @@ class SmartTrafficSignal:
             return SignalState.RED
 
         elif self._current_phase == CyclePhase.RECOVERY_ALL_RED:
+            return SignalState.RED
+
+        elif self._current_phase == CyclePhase.SOUTH_GREEN:
+            if app == "SOUTH":
+                return SignalState.GREEN
             return SignalState.RED
 
         # Failsafe default: all RED
@@ -290,11 +300,30 @@ class SmartTrafficSignal:
 
         Authoritative trigger: Phase 7 'AMB-01 CLEARED INTERSECTION' event.
         Controlled recovery sequence:
-            EMERGENCY_SOUTH_GREEN -> EMERGENCY_TERMINATING (South Yellow) -> RECOVERY_ALL_RED -> Normal Cycle (NS_RED_EW_GREEN)
+            EMERGENCY_SOUTH_GREEN -> EMERGENCY_TERMINATING (South Yellow) -> RECOVERY_ALL_RED -> SOUTH_GREEN -> Normal Cycle (NS_RED_EW_GREEN)
 
         Idempotence: If called multiple times, duplicate calls are safely ignored without
         restarting timers or corrupting signal state.
         """
+        if self._current_phase == CyclePhase.SOUTH_GREEN:
+            # Ambulance clearance confirmed during SOUTH_GREEN
+            logger.info(
+                f"[{self.rsu_id}] Emergency clearance confirmed during SOUTH_GREEN for {vehicle_id}. "
+                f"Recovering normal cycle: SOUTH_GREEN -> NS_RED_EW_GREEN"
+            )
+            self.emergency_terminating = False
+            self.emergency_completed = True
+            self.preemption_active = False
+            self.preemption_requested = False
+            self.preemption_clearing = False
+            if self.latest_emergency_request is not None:
+                self.latest_emergency_request["consumed"] = True
+                self.latest_emergency_request["active"] = False
+            self._current_phase = CyclePhase.NS_RED_EW_GREEN
+            self._time_in_phase = 0.0
+            self._verify_safety_invariants()
+            return True
+
         # Defensive check: only trigger if in EMERGENCY_SOUTH_GREEN and not already terminating
         if self._current_phase != CyclePhase.EMERGENCY_SOUTH_GREEN or self.emergency_terminating:
             logger.debug(
@@ -411,12 +440,18 @@ class SmartTrafficSignal:
             logger.info(f"[{self.rsu_id}] Termination transition: EMERGENCY_TERMINATING -> RECOVERY_ALL_RED (All approaches RED)")
 
         elif self._current_phase == CyclePhase.RECOVERY_ALL_RED:
+            self._current_phase = CyclePhase.SOUTH_GREEN
+            self.preemption_clearing = False
+            self.preemption_active = True
+            logger.info(f"[{self.rsu_id}] Recovery transition: RECOVERY_ALL_RED -> SOUTH_GREEN (Only South GREEN)")
+
+        elif self._current_phase == CyclePhase.SOUTH_GREEN:
             self._current_phase = CyclePhase.NS_RED_EW_GREEN
             self.emergency_terminating = False
             self.preemption_clearing = False
             self.preemption_active = False
             self.preemption_requested = False
-            logger.info(f"[{self.rsu_id}] Normal cycle recovered: RECOVERY_ALL_RED -> NS_RED_EW_GREEN (Normal coordinated cycle resumed)")
+            logger.info(f"[{self.rsu_id}] Normal cycle recovered: SOUTH_GREEN -> NS_RED_EW_GREEN (Normal coordinated cycle resumed)")
 
     def reset(self) -> None:
         """Reset the controller to the initial normal cycle phase."""

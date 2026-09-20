@@ -144,10 +144,15 @@ class TestPhase9ObservabilityAndTimeline(unittest.TestCase):
         self.assertEqual(self.signal.current_phase, CyclePhase.RECOVERY_ALL_RED)
         self.logger.observe_system(15.05, self.signal, self.tm, self.v2i)
 
-        # 4. Advance through RECOVERY_ALL_RED (1.0s) -> NS_RED_EW_GREEN
+        # 4. Advance through RECOVERY_ALL_RED (1.0s) -> SOUTH_GREEN
         self.signal.update(1.05)
-        self.assertEqual(self.signal.current_phase, CyclePhase.NS_RED_EW_GREEN)
+        self.assertEqual(self.signal.current_phase, CyclePhase.SOUTH_GREEN)
         self.logger.observe_system(16.10, self.signal, self.tm, self.v2i)
+
+        # 5. Advance through SOUTH_GREEN (6.0s) -> NS_RED_EW_GREEN
+        self.signal.update(6.05)
+        self.assertEqual(self.signal.current_phase, CyclePhase.NS_RED_EW_GREEN)
+        self.logger.observe_system(22.15, self.signal, self.tm, self.v2i)
 
         messages = [e.message for e in self.logger.events]
         self.assertTrue(any("SOUTH GREEN" in m for m in messages), f"Missing green in {messages}")

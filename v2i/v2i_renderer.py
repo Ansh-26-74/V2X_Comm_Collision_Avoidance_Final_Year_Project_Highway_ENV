@@ -65,7 +65,7 @@ CX = 560             # Center X of intersection (pixels)
 CY = 415             # Center Y of intersection (pixels)
 ROAD_WIDTH = 130     # Total road width (2 lanes: 65px incoming, 65px outgoing)
 HALF_ROAD = ROAD_WIDTH // 2  # 65 px
-STOP_LINE_DIST = 75  # Distance from intersection center to stop line (pixels)
+STOP_LINE_DIST = 110 # Distance from intersection center to stop line (pixels)
 CROSSWALK_DIST = 90  # Distance from intersection center to crosswalk (pixels)
 SOUTH_ROAD_EXT = 32  # Extension for South->North adjacent overtaking lane
 
@@ -611,6 +611,165 @@ def draw_ambulance(
 
 
 # ─────────────────────────────────────────────────────────────────────────────
+# Drawing: Phase 14 Connected Pedestrian P-01 (VRU)
+# ─────────────────────────────────────────────────────────────────────────────
+
+def draw_pedestrian(
+    screen: pygame.Surface,
+    pedestrian=None,
+    font_small=None,
+    ambulance=None,
+) -> None:
+    """Draw connected pedestrian P-01 with realistic human-scale proportions, walking gait, and V2P link."""
+    if pedestrian is None or not getattr(pedestrian, "active", False):
+        return
+
+    px = int(pedestrian.x)
+    py = int(pedestrian.y)
+    fx = float(getattr(pedestrian, "vx", -1.0))
+    fy = float(getattr(pedestrian, "vy", 0.0))
+    rx = -fy
+    ry = fx
+
+    t = float(getattr(pedestrian, "elapsed_active_time", 0.0))
+    speed = float(getattr(pedestrian, "speed", 0.0))
+    is_connected = bool(getattr(pedestrian, "v2p_connected", True))
+
+    # Dynamic natural walking stride (animates while pedestrian has walking speed)
+    stride = math.sin(t * 8.5) * 4.5 if speed > 1.0 else 0.0
+
+    # 1. Subtle Pulsing V2P Wireless Halo (Personal Safety Beacon)
+    halo_surf = pygame.Surface((64, 64), pygame.SRCALPHA)
+    pulse = math.sin(t * 4.0)
+    alpha_outer = int(55 + 25 * pulse) if is_connected else 35
+    alpha_inner = int(25 + 15 * pulse) if is_connected else 15
+    pygame.draw.circle(halo_surf, (0, 215, 255, alpha_outer), (32, 32), 25, 2)
+    pygame.draw.circle(halo_surf, (0, 215, 255, alpha_inner), (32, 32), 19)
+    screen.blit(halo_surf, (px - 32, py - 32))
+
+    # 2. Two Legs with Natural Walking Stride (Dark navy denim / athletic trousers)
+    leg_col = (42, 58, 82)
+    shoe_col = (25, 28, 35)
+    l_hip = (px - 3.5 * rx - 1.5 * fx, py - 3.5 * ry - 1.5 * fy)
+    r_hip = (px + 3.5 * rx - 1.5 * fx, py + 3.5 * ry - 1.5 * fy)
+    l_foot = (l_hip[0] + stride * fx - 5.5 * fx, l_hip[1] + stride * fy - 5.5 * fy)
+    r_foot = (r_hip[0] - stride * fx - 5.5 * fx, r_hip[1] - stride * fy - 5.5 * fy)
+
+    pygame.draw.line(screen, leg_col, (int(l_hip[0]), int(l_hip[1])), (int(l_foot[0]), int(l_foot[1])), 4)
+    pygame.draw.line(screen, leg_col, (int(r_hip[0]), int(r_hip[1])), (int(r_foot[0]), int(r_foot[1])), 4)
+    pygame.draw.circle(screen, shoe_col, (int(l_foot[0]), int(l_foot[1])), 3)
+    pygame.draw.circle(screen, shoe_col, (int(r_foot[0]), int(r_foot[1])), 3)
+
+    # 3. Two Arms with Walking Counter-Swing (High-visibility sleeves & skin tone hands)
+    arm_col = (255, 135, 35)      # Safety amber / orange jacket sleeve
+    skin_col = (245, 205, 172)    # Skin tone
+    l_sh = (px - 6.5 * rx + 1.0 * fx, py - 6.5 * ry + 1.0 * fy)
+    r_sh = (px + 6.5 * rx + 1.0 * fx, py + 6.5 * ry + 1.0 * fy)
+    l_hand = (l_sh[0] - stride * 0.75 * fx - 2.5 * rx, l_sh[1] - stride * 0.75 * fy - 2.5 * ry)
+    r_hand = (r_sh[0] + stride * 0.75 * fx + 2.5 * rx, r_sh[1] + stride * 0.75 * fy + 2.5 * ry)
+
+    pygame.draw.line(screen, arm_col, (int(l_sh[0]), int(l_sh[1])), (int(l_hand[0]), int(l_hand[1])), 3)
+    pygame.draw.line(screen, arm_col, (int(r_sh[0]), int(r_sh[1])), (int(r_hand[0]), int(r_hand[1])), 3)
+    pygame.draw.circle(screen, skin_col, (int(l_hand[0]), int(l_hand[1])), 2)
+    pygame.draw.circle(screen, skin_col, (int(r_hand[0]), int(r_hand[1])), 2)
+
+    # 4. Proportional Torso (High-visibility safety jacket with reflective cross-strap)
+    sh_left = (int(px - 6.5 * rx), int(py - 6.5 * ry))
+    sh_right = (int(px + 6.5 * rx), int(py + 6.5 * ry))
+    pygame.draw.line(screen, arm_col, sh_left, sh_right, 8)
+    # Reflective silver/white vest stripe
+    ref_l = (int(px - 5.0 * rx), int(py - 5.0 * ry))
+    ref_r = (int(px + 5.0 * rx), int(py + 5.0 * ry))
+    pygame.draw.line(screen, (245, 250, 255), ref_l, ref_r, 2)
+
+    # 5. Clearly Visible Head (Head with skin tone and hair/cap)
+    head_center = (int(px + 4.5 * fx), int(py + 4.5 * fy))
+    pygame.draw.circle(screen, skin_col, head_center, 5)
+    # Cap / dark hair contour
+    hair_center = (int(head_center[0] - 1.5 * fx), int(head_center[1] - 1.5 * fy))
+    pygame.draw.circle(screen, (38, 44, 56), hair_center, 4)
+
+    # 6. Directional / Heading Indicator (Sleek directional chevron)
+    tip = (int(px + 17.0 * fx), int(py + 17.0 * fy))
+    wing_l = (int(tip[0] - 6.0 * fx + 3.5 * rx), int(tip[1] - 6.0 * fy + 3.5 * ry))
+    wing_r = (int(tip[0] - 6.0 * fx - 3.5 * rx), int(tip[1] - 6.0 * fy - 3.5 * ry))
+    pygame.draw.polygon(screen, (255, 220, 50), [tip, wing_l, wing_r])
+
+    # 7. Readable P-01 Badge (Glassmorphic pill badge with cyan border)
+    if font_small is not None:
+        tag_w, tag_h = 38, 16
+        bx = px - tag_w // 2
+        by = py - 27
+        badge_surf = pygame.Surface((tag_w, tag_h), pygame.SRCALPHA)
+        badge_surf.fill((10, 16, 28, 225))
+        screen.blit(badge_surf, (bx, by))
+        pygame.draw.rect(screen, (0, 215, 255), (bx, by, tag_w, tag_h), 1, border_radius=4)
+        lbl = font_small.render(pedestrian.pedestrian_id, True, (0, 235, 255))
+        screen.blit(lbl, (bx + (tag_w - lbl.get_width()) // 2, by + 1))
+
+    # 8. Direct V2P Wireless Link Beam to Ambulance when in communication range
+    if ambulance is not None and getattr(ambulance, "v2p_pedestrian_in_range", False):
+        beam_surf = pygame.Surface(screen.get_size(), pygame.SRCALPHA)
+        pygame.draw.line(
+            beam_surf,
+            (0, 220, 255, 115),
+            (px, py),
+            (int(ambulance.x), int(ambulance.y)),
+            1,
+        )
+        # Animated pulse packet along the link line
+        beam_dx = ambulance.x - px
+        beam_dy = ambulance.y - py
+        beam_len = math.hypot(beam_dx, beam_dy)
+        if beam_len > 1.0:
+            pkt_progress = (t * 2.5) % 1.0
+            pkt_x = int(px + beam_dx * pkt_progress)
+            pkt_y = int(py + beam_dy * pkt_progress)
+            pygame.draw.circle(beam_surf, (120, 240, 255, 200), (pkt_x, pkt_y), 3)
+        screen.blit(beam_surf, (0, 0))
+
+    # 9. Phase 14 Step 3: Predicted Trajectory Visualization
+    pred = getattr(ambulance, "latest_v2p_prediction", None) if ambulance is not None else None
+    if pred is not None and getattr(pred, "prediction_available", False):
+        wps = getattr(pred, "waypoints", [])
+        if wps:
+            # Draw curved dashed path from current pedestrian pos through waypoints
+            path_pts = [(px, py)] + [(int(wp.x), int(wp.y)) for wp in wps]
+
+            for i in range(len(path_pts) - 1):
+                p_start = path_pts[i]
+                p_end = path_pts[i + 1]
+                # Check if this segment enters the safety corridor
+                seg_in_corridor = (i < len(wps) and getattr(wps[i], "in_corridor", False))
+                line_col = (255, 75, 75) if seg_in_corridor else (0, 220, 255)
+
+                # Dotted line
+                seg_dx = p_end[0] - p_start[0]
+                seg_dy = p_end[1] - p_start[1]
+                seg_dist = math.hypot(seg_dx, seg_dy)
+                if seg_dist > 1.0:
+                    steps = max(1, int(seg_dist // 4))
+                    for s in range(steps):
+                        dot_x = int(p_start[0] + (seg_dx * s) / steps)
+                        dot_y = int(p_start[1] + (seg_dy * s) / steps)
+                        if s % 2 == 0:
+                            pygame.draw.circle(screen, line_col, (dot_x, dot_y), 1)
+
+            # Draw waypoint markers
+            for wp in wps:
+                wx, wy = int(wp.x), int(wp.y)
+                is_corridor = getattr(wp, "in_corridor", False)
+                if is_corridor:
+                    # Corridor conflict highlight
+                    pygame.draw.circle(screen, (255, 65, 65), (wx, wy), 5, 1)
+                    pygame.draw.circle(screen, (255, 80, 80), (wx, wy), 3)
+                else:
+                    # Safe / clear waypoint
+                    pygame.draw.circle(screen, (0, 215, 255), (wx, wy), 3)
+                    pygame.draw.circle(screen, (255, 255, 255), (wx, wy), 1)
+
+
+# ─────────────────────────────────────────────────────────────────────────────
 # Drawing: Phase 13B V2V Inter-Vehicle Communication & Maneuver Link
 # ─────────────────────────────────────────────────────────────────────────────
 
@@ -1140,78 +1299,80 @@ def draw_event_timeline(
     font_bold,
     font_normal,
     font_small,
-    px: int,
-    py: int,
-    panel_w: int,
-    panel_h: int,
+    px: int = 894,
+    py: int = 490,
+    panel_w: int = 370,
+    panel_h: int = 190,
     traffic_manager=None,
+    detailed: bool = True,
 ) -> None:
-    """Render the Phase 9 chronological event timeline audit log with Phase 13D AI metrics."""
+    """Render the chronological event timeline audit log with Phase 14 clean title and formatting."""
     p_surf = pygame.Surface((panel_w, panel_h), pygame.SRCALPHA)
     p_surf.fill(C_PANEL_BG)
     screen.blit(p_surf, (px, py))
     pygame.draw.rect(screen, C_PANEL_BORDER, (px, py, panel_w, panel_h), 2, border_radius=8)
 
-    # Header with title & lead badge
+    # Header with clean title & lead badge
     lead_time = None
     if traffic_manager and hasattr(traffic_manager, "safety_fusion") and traffic_manager.safety_fusion:
         lead_time = getattr(traffic_manager.safety_fusion, "ai_lead_time", None)
 
     lead_w = 0
-    if lead_time is not None and lead_time > 0.0:
+    if lead_time is not None and lead_time > 0.0 and detailed:
         lead_badge = font_small.render(f"AI LEAD: +{lead_time:.2f}s", True, (80, 240, 140))
         lead_w = lead_badge.get_width()
         screen.blit(lead_badge, (px + panel_w - lead_w - 12, py + 9))
 
     title_max_w = panel_w - lead_w - 28
-    title_text = "V2I/V2V EVENT TIMELINE (AUDIT LOG)"
-    if font_bold.size(title_text)[0] > title_max_w:
-        title_text = "EVENT TIMELINE (AUDIT)"
+    title_text = "EVENT TIMELINE"
     title = font_bold.render(fit_text_to_width(font_bold, title_text, title_max_w), True, (255, 195, 60))
     screen.blit(title, (px + 12, py + 8))
 
-    pygame.draw.line(screen, C_PANEL_BORDER, (px + 8, py + 27), (px + panel_w - 8, py + 27), 1)
+    pygame.draw.line(screen, C_PANEL_BORDER, (px + 8, py + 26), (px + panel_w - 8, py + 26), 1)
 
     events = event_logger.get_events() if event_logger else []
     if not events:
-        screen.blit(font_normal.render("Awaiting system state transitions...", True, C_TEXT_DIM), (px + 12, py + 38))
+        screen.blit(font_small.render("Awaiting system state transitions...", True, C_TEXT_DIM), (px + 12, py + 34))
         return
 
     # Dynamic row allocation based on available height inside panel
-    title_h = 30
-    bottom_pad = 6
-    avail_h = panel_h - title_h - bottom_pad
+    avail_h = panel_h - 32
     row_h = 18
     max_events = max(1, avail_h // row_h)
     visible_events = events[-max_events:]
 
     # Clip boundary to strictly protect panel borders
     prev_clip = screen.get_clip()
-    screen.set_clip(pygame.Rect(px + 2, py + 28, panel_w - 4, panel_h - 30))
+    screen.set_clip(pygame.Rect(px + 2, py + 27, panel_w - 4, panel_h - 29))
 
-    msg_max_w = panel_w - 106
+    msg_max_w = panel_w - 104
     for i, evt in enumerate(visible_events):
-        ey = py + 31 + i * row_h
+        ey = py + 29 + i * row_h
 
         # Category tag and color mapping
-        if "AI" in evt.event_type or evt.category == EventCategory.SYSTEM:
+        evt_type = getattr(evt, "event_type", "")
+        evt_msg = getattr(evt, "message", "")
+        if evt_type == "V2P" or "V2P" in evt_msg or "P-01" in evt_msg:
+            cat_col = (80, 220, 240)
+            badge = "V2P "
+        elif evt_type == "V2V" or "V2V" in evt_msg or "C-01" in evt_msg:
+            cat_col = (255, 185, 45)
+            badge = "V2V "
+        elif evt_type == "V2I" or "V2I" in evt_msg or "RSU" in evt_msg or getattr(evt, "category", None) == EventCategory.EMERGENCY:
+            cat_col = (80, 215, 255)
+            badge = "V2I "
+        elif "AI" in evt_type or "AI" in evt_msg or getattr(evt, "category", None) == EventCategory.SYSTEM:
             cat_col = (180, 140, 255)
             badge = "AI  "
-        elif evt.category == EventCategory.COMMUNICATION:
-            cat_col = (80, 215, 255)
-            badge = "COMM"
-        elif evt.category == EventCategory.EMERGENCY:
-            cat_col = (255, 100, 80)
-            badge = "EMRG"
-        elif evt.category == EventCategory.SAFETY:
-            cat_col = (60, 230, 130)
-            badge = "SAFE"
-        elif evt.category == EventCategory.SIGNAL:
+        elif getattr(evt, "category", None) == EventCategory.SIGNAL or "SIGNAL" in evt_msg:
             cat_col = (255, 215, 60)
             badge = "SIGN"
+        elif getattr(evt, "category", None) == EventCategory.SAFETY:
+            cat_col = (60, 230, 130)
+            badge = "SAFE"
         else:
             cat_col = (210, 220, 235)
-            badge = "TRAF"
+            badge = "SYS "
 
         # Timestamp
         ts_str = f"{evt.timestamp:04.1f}s"
@@ -1219,7 +1380,7 @@ def draw_event_timeline(
 
         # Category badge
         badge_surf = font_small.render(f"[{badge}]", True, cat_col)
-        screen.blit(badge_surf, (px + 52, ey))
+        screen.blit(badge_surf, (px + 54, ey))
 
         # Message (strictly truncated to never escape card)
         msg_str = fit_text_to_width(font_small, evt.message, msg_max_w)
@@ -1239,11 +1400,12 @@ def draw_ai_hud_card(
     font_normal,
     font_small,
     px: int = 16,
-    py: int = 54,
+    py: int = 52,
     panel_w: int = 370,
-    panel_h: int = 132,
+    panel_h: int = 126,
+    detailed: bool = True,
 ) -> None:
-    """Render Phase 13D dedicated AI Trajectory Prediction HUD Card."""
+    """Render Card 1: AI PREDICTION (AI Trajectory Forecast)."""
     surf = pygame.Surface((panel_w, panel_h), pygame.SRCALPHA)
     surf.fill(C_PANEL_BG)
     screen.blit(surf, (px, py))
@@ -1274,9 +1436,9 @@ def draw_ai_hud_card(
         status_txt = "INITIALIZING"
         status_badge = "INIT"
         status_col = (255, 215, 60)
-        pred_txt = "INITIALIZING (PyTorch)"
+        pred_txt = "INITIALIZING (PyTorch)" if detailed else "INITIALIZING"
         pred_col = (255, 215, 60)
-        risk_txt = "INITIALIZING (PyTorch MLP)"
+        risk_txt = "INITIALIZING (PyTorch MLP)" if detailed else "INITIALIZING"
         risk_col = (255, 215, 60)
         clr_str = "N/A"
         inf_str = "N/A"
@@ -1285,19 +1447,19 @@ def draw_ai_hud_card(
         status_txt = "UNAVAILABLE"
         status_badge = "UNAVAIL"
         status_col = (180, 190, 205)
-        pred_txt = f"UNAVAILABLE ({err_msg[:12]})" if err_msg else "UNAVAILABLE"
+        pred_txt = f"UNAVAILABLE ({err_msg[:12]})" if (err_msg and detailed) else "UNAVAILABLE"
         pred_col = (180, 190, 205)
-        risk_txt = "UNAVAILABLE (DETERMINISTIC V2V)"
+        risk_txt = "UNAVAILABLE (DETERMINISTIC V2V)" if detailed else "UNAVAILABLE"
         risk_col = (255, 215, 60)
         clr_str = "N/A"
         inf_str = "N/A"
     elif not pred_available:
         status_txt = f"COLLECTING DATA ({history_count}/5)"
-        status_badge = f"{history_count}/5 PKTS"
+        status_badge = "COLLECTING" if not detailed else f"{history_count}/5 PKTS"
         status_col = (255, 215, 60)
-        pred_txt = f"AWAITING TELEMETRY ({history_count}/5)"
+        pred_txt = f"AWAITING TELEMETRY ({history_count}/5)" if detailed else "COLLECTING DATA"
         pred_col = (255, 215, 60)
-        risk_txt = "AWAITING TELEMETRY (3-5 PKTS)"
+        risk_txt = "AWAITING TELEMETRY (3-5 PKTS)" if detailed else "AWAITING TELEMETRY"
         risk_col = C_TEXT_DIM
         clr_str = "N/A"
         inf_str = "N/A"
@@ -1315,7 +1477,7 @@ def draw_ai_hud_card(
         status_txt = "ACTIVE"
         status_badge = "ACTIVE"
         status_col = (60, 225, 130)
-        pred_txt = "PREDICTED CLEAR / SAFE"
+        pred_txt = "PREDICTED CLEAR / SAFE" if detailed else "PREDICTED SAFE"
         pred_col = (60, 225, 130)
         risk_txt = "PREDICTED SAFE"
         risk_col = (60, 225, 130)
@@ -1323,30 +1485,38 @@ def draw_ai_hud_card(
         inf_str = f"{pred.inference_time_ms:.2f} ms"
 
     # Header
-    title_surf = font_bold.render("AI TRAJECTORY PREDICTION", True, (90, 205, 255))
+    title_surf = font_bold.render("AI PREDICTION", True, (90, 205, 255))
     screen.blit(title_surf, (px + 12, py + 7))
     badge_surf = font_small.render(f"[{status_badge}]", True, status_col)
     screen.blit(badge_surf, (px + panel_w - badge_surf.get_width() - 12, py + 8))
     pygame.draw.line(screen, (55, 85, 140), (px + 8, py + 26), (px + panel_w - 8, py + 26), 1)
 
-    # Content lines safely bound inside card
-    val_x = px + 126
-    val_max_w = panel_w - 138
+    val_x = px + 116
+    val_max_w = panel_w - 128
 
-    lines = [
-        ("Tracked Vehicle :", f"{tracked_veh} (V2V Telemetry)", (230, 235, 245), False),
-        ("Prediction State:", pred_txt, pred_col, True),
-        ("Forecast Horizon:", "1.50s (6 waypoints @ 10 Hz)", (200, 215, 235), False),
-        ("AI Risk State   :", risk_txt, risk_col, True),
-        ("Min Clearance   :", clr_str, (255, 215, 60) if is_conflict else (200, 215, 235), False),
-        ("Inference Lat.  :", f"{inf_str} | PyTorch MLP", (160, 230, 200) if pred_available else C_TEXT_DIM, False),
-    ]
+    if detailed:
+        lines = [
+            ("Target Veh  :", f"{tracked_veh} (V2V Telemetry)", (230, 235, 245), False),
+            ("State       :", pred_txt, pred_col, True),
+            ("Horizon     :", "1.50s (6 waypoints @ 10 Hz)", (200, 215, 235), False),
+            ("AI Risk     :", risk_txt, risk_col, True),
+            ("Min Clear   :", clr_str, (255, 215, 60) if is_conflict else (200, 215, 235), False),
+            ("Inference   :", f"{inf_str} | PyTorch MLP", (160, 230, 200) if pred_available else C_TEXT_DIM, False),
+        ]
+    else:
+        lines = [
+            ("Target Veh  :", tracked_veh, (230, 235, 245), False),
+            ("State       :", pred_txt, pred_col, True),
+            ("Horizon     :", "1.50s", (200, 215, 235), False),
+            ("AI Risk     :", "CONFLICT" if is_conflict else ("SAFE" if pred_available else "STANDBY"), pred_col, True),
+            ("Min Clear   :", clr_str, (255, 215, 60) if is_conflict else (200, 215, 235), False),
+        ]
 
     prev_clip = screen.get_clip()
     screen.set_clip(pygame.Rect(px + 2, py + 27, panel_w - 4, panel_h - 29))
 
-    avail_h = panel_h - 32 - 4
-    row_h = min(16, avail_h // 6)
+    avail_h = panel_h - 32
+    row_h = min(15, avail_h // len(lines))
     for i, (lbl, val, col, is_bold) in enumerate(lines):
         ly = py + 29 + i * row_h
         screen.blit(font_small.render(lbl, True, C_TEXT_DIM), (px + 12, ly))
@@ -1363,11 +1533,12 @@ def draw_safety_fusion_hud_card(
     font_normal,
     font_small,
     px: int = 16,
-    py: int = 190,
+    py: int = 186,
     panel_w: int = 370,
-    panel_h: int = 152,
+    panel_h: int = 158,
+    detailed: bool = True,
 ) -> None:
-    """Render Phase 13D Safety Fusion & AI/TTC Distinction HUD Card."""
+    """Render Card 2: SAFETY FUSION (Arbitration & Vehicle Decision)."""
     surf = pygame.Surface((panel_w, panel_h), pygame.SRCALPHA)
     surf.fill(C_PANEL_BG)
     screen.blit(surf, (px, py))
@@ -1402,7 +1573,7 @@ def draw_safety_fusion_hud_card(
     pygame.draw.rect(screen, border_col, (px, py, panel_w, panel_h), 2, border_radius=8)
 
     # Header
-    title_surf = font_bold.render("SAFETY FUSION (ARBITRATION)", True, (240, 200, 110))
+    title_surf = font_bold.render("SAFETY FUSION", True, (240, 200, 110))
     screen.blit(title_surf, (px + 12, py + 6))
     badge_surf = font_small.render(f"[{badge_text}]", True, badge_col)
     screen.blit(badge_surf, (px + panel_w - badge_surf.get_width() - 12, py + 7))
@@ -1413,9 +1584,9 @@ def draw_safety_fusion_hud_card(
     ttc_val = getattr(fusion, "ttc", float("inf")) if fusion else float("inf")
     ttc_risk = getattr(fusion, "ttc_risk_state", "NONE") if fusion else "NONE"
     clr_val = getattr(fusion, "deterministic_clearance", 0.0) if fusion else 0.0
-    lane2_ok = getattr(fusion, "target_lane_safe", True) if fusion else True
     action = getattr(fusion, "recommended_action", "SAFE_CRUISE") if fusion else "SAFE_CRUISE"
     raw_reason = getattr(fusion, "decision_reason", "BASELINE_SAFE") if fusion else "INITIALIZING"
+    primary_threat = getattr(fusion, "primary_threat", "NONE") if fusion else "NONE"
 
     # Compact decision reason mapping
     reason_map = {
@@ -1429,38 +1600,39 @@ def draw_safety_fusion_hud_card(
     }
     reason = reason_map.get(raw_reason, raw_reason.replace("_", " "))
 
-    # Lead time
-    lead_time = getattr(fusion_engine, "ai_lead_time", None) if fusion_engine else None
-    if lead_time is not None and lead_time > 0.0:
-        lead_str = f"+{lead_time:.2f}s before TTC"
-        lead_col = (80, 240, 140)
-    else:
-        lead_str = "N/A"
-        lead_col = C_TEXT_DIM
-
     ttc_str = f"{ttc_val:.2f}s ({ttc_risk})" if ttc_val < 99.0 else "SAFE (>4.0s)"
-    lane_str = "SAFE" if lane2_ok else "BLOCKED"
 
-    val_x = px + 126
-    val_max_w = panel_w - 138
+    val_x = px + 116
+    val_max_w = panel_w - 128
 
-    lines = [
-        ("AI Risk Forecast:", ai_risk.replace("_", " "), (255, 110, 35) if "CONFLICT" in ai_risk else (60, 225, 130), False),
-        ("Kinematic TTC    :", ttc_str, (255, 75, 75) if ttc_risk == "CRITICAL" else ((255, 215, 60) if ttc_risk == "WARNING" else (60, 225, 130)), False),
-        ("Clearance / L2   :", f"{clr_val:.1f} px | Lane 2: {lane_str}", (230, 235, 245), False),
-        ("FUSED RISK STATE :", fused_state, badge_col, True),
-        ("RECOMMENDED ACT  :", action.replace("_", " "), (255, 195, 45) if "EVASIVE" in action else (60, 225, 130), True),
-        ("DECISION REASON  :", reason, (200, 215, 235), False),
-        ("AI Early Warning :", lead_str, lead_col, False),
-    ]
+    threat_desc = f"{primary_threat} (VRU / P-01)" if primary_threat == "P-01" else (f"{primary_threat} (V2V Peer)" if primary_threat != "NONE" else "NONE")
+    action_col = (255, 65, 65) if "STOP" in action else ((255, 175, 45) if "PREPARE" in action or "EVASIVE" in action else (60, 225, 130))
+
+    if detailed:
+        lines = [
+            ("Threat Veh  :", threat_desc, (230, 235, 245), False),
+            ("AI State    :", ai_risk.replace("_", " "), (255, 110, 35) if "CONFLICT" in ai_risk else (60, 225, 130), False),
+            ("TTC State   :", ttc_str, (255, 75, 75) if ttc_risk == "CRITICAL" else ((255, 215, 60) if ttc_risk == "WARNING" else (60, 225, 130)), False),
+            ("Arbitration :", reason, (200, 215, 235), False),
+            ("Action      :", action.replace("_", " "), action_col, True),
+            ("Decision    :", fused_state, badge_col, True),
+        ]
+    else:
+        lines = [
+            ("Threat Veh  :", primary_threat, (230, 235, 245), False),
+            ("AI Forecast :", "CONFLICT" if "CONFLICT" in ai_risk else ("SAFE" if ai_risk != "STANDBY" else "STANDBY"), (255, 110, 35) if "CONFLICT" in ai_risk else (60, 225, 130), False),
+            ("TTC Safety  :", ttc_risk if ttc_risk != "NONE" else "SAFE", (255, 75, 75) if ttc_risk == "CRITICAL" else ((255, 215, 60) if ttc_risk == "WARNING" else (60, 225, 130)), False),
+            ("Action      :", action.replace("_", " "), action_col, True),
+            ("Decision    :", fused_state, badge_col, True),
+        ]
 
     prev_clip = screen.get_clip()
     screen.set_clip(pygame.Rect(px + 2, py + 25, panel_w - 4, panel_h - 43))
 
     avail_h = panel_h - 26 - 19
-    row_h = min(15, avail_h // 7)
+    row_h = min(17, avail_h // len(lines))
     for i, (lbl, val, col, is_bold) in enumerate(lines):
-        ly = py + 26 + i * row_h
+        ly = py + 27 + i * row_h
         screen.blit(font_small.render(lbl, True, C_TEXT_DIM), (px + 12, ly))
         val_fitted = fit_text_to_width(font_bold if is_bold else font_small, val, val_max_w)
         screen.blit(font_bold.render(val_fitted, True, col) if is_bold else font_small.render(val_fitted, True, col), (val_x, ly))
@@ -1470,7 +1642,7 @@ def draw_safety_fusion_hud_card(
     # Explanatory footer banner safely positioned
     foot_y = py + panel_h - 17
     pygame.draw.line(screen, (45, 65, 95), (px + 8, foot_y - 2), (px + panel_w - 8, foot_y - 2), 1)
-    foot_txt = "AI: ADVISORY FORECAST | TTC: AUTHORITATIVE SAFETY"
+    foot_txt = "AI: ADVISORY FORECAST | TTC: AUTHORITATIVE SAFETY" if detailed else "AI: ADVISORY | TTC: AUTHORITATIVE"
     foot_fitted = fit_text_to_width(font_small, foot_txt, panel_w - 16)
     foot_surf = font_small.render(foot_fitted, True, (120, 185, 235))
     screen.blit(foot_surf, (px + (panel_w - foot_surf.get_width()) // 2, foot_y))
@@ -1485,91 +1657,460 @@ def draw_rsu_combined_panel(
     font_normal,
     font_small,
     v_px: int = 16,
-    v_py: int = 458,
+    v_py: int = 490,
     v_panel_w: int = 370,
-    v_panel_h: int = 224,
+    v_panel_h: int = 190,
 ) -> None:
-    """Render combined Bottom-Left RSU Infrastructure and V2X Communication panel."""
-    v_surf = pygame.Surface((v_panel_w, v_panel_h), pygame.SRCALPHA)
-    v_surf.fill(C_PANEL_BG)
-    screen.blit(v_surf, (v_px, v_py))
-    pygame.draw.rect(screen, C_PANEL_BORDER, (v_px, v_py, v_panel_w, v_panel_h), 2, border_radius=8)
+    """Legacy Bottom-Left RSU Infrastructure panel, redirected to draw_rsu_v2i_hud_card."""
+    draw_rsu_v2i_hud_card(
+        screen, signal_controller, v2i_channel, traffic_manager,
+        font_bold, font_normal, font_small,
+        px=v_px, py=v_py, panel_w=v_panel_w, panel_h=v_panel_h, detailed=True
+    )
 
-    v2i_title = font_bold.render("SMART INTERSECTION & V2X LINK", True, (80, 215, 255))
-    screen.blit(v2i_title, (v_px + 12, v_py + 6))
-    pygame.draw.line(screen, C_PANEL_BORDER, (v_px + 8, v_py + 25), (v_px + v_panel_w - 8, v_py + 25), 1)
 
-    # Signal status
+# ─────────────────────────────────────────────────────────────────────────────
+# Drawing: Phase 14 Primary HUD Cards (RSU/V2I, V2V SAFETY, V2P SAFETY)
+# ─────────────────────────────────────────────────────────────────────────────
+
+def draw_rsu_v2i_hud_card(
+    screen: pygame.Surface,
+    signal_controller,
+    v2i_channel,
+    traffic_manager,
+    font_bold,
+    font_normal,
+    font_small,
+    px: int = 16,
+    py: int = 490,
+    panel_w: int = 370,
+    panel_h: int = 190,
+    detailed: bool = True,
+) -> None:
+    """Render Card 3: RSU / V2I Smart Infrastructure & Preemption Card (Bottom-Left)."""
+    surf = pygame.Surface((panel_w, panel_h), pygame.SRCALPHA)
+    surf.fill(C_PANEL_BG)
+    screen.blit(surf, (px, py))
+    pygame.draw.rect(screen, C_PANEL_BORDER, (px, py, panel_w, panel_h), 2, border_radius=8)
+
     curr_phase = signal_controller.current_phase
     phase_name = curr_phase.value.replace("_", " ")
     time_left = signal_controller.time_remaining
     total_dur = signal_controller.phase_duration
 
-    if curr_phase == CyclePhase.EMERGENCY_SOUTH_GREEN:
-        preempt_badge = "ACTIVE (SOUTH GREEN)"
-        preempt_col = (60, 220, 120)
+    if curr_phase in (CyclePhase.EMERGENCY_SOUTH_GREEN, CyclePhase.SOUTH_GREEN):
+        preempt_badge = "ACTIVE"
+        badge_col = (60, 220, 120)
+        preempt_desc = "ACTIVE (SOUTH GREEN PRIORITY)"
     elif curr_phase == CyclePhase.EMERGENCY_TERMINATING:
-        preempt_badge = "TERMINATING (YELLOW)"
-        preempt_col = (255, 215, 60)
+        preempt_badge = "TERMINATING"
+        badge_col = (255, 215, 60)
+        preempt_desc = "TERMINATING (YELLOW CLEARANCE)"
     elif curr_phase in (CyclePhase.RECOVERY_ALL_RED, CyclePhase.PREEMPTION_ALL_RED):
-        preempt_badge = "ALL-RED CLEARANCE"
-        preempt_col = (255, 80, 80)
+        preempt_badge = "ALL-RED"
+        badge_col = (255, 80, 80)
+        preempt_desc = "ALL-RED GATE CLEARANCE"
+    elif getattr(signal_controller, "preemption_requested", False):
+        preempt_badge = "REQUESTED"
+        badge_col = (255, 215, 60)
+        preempt_desc = "PREEMPTION REQUESTED (QUEUED)"
     else:
-        preempt_badge = "NORMAL TIMED CYCLE"
-        preempt_col = C_TEXT_DIM
+        preempt_badge = "NORMAL"
+        badge_col = C_TEXT_DIM
+        preempt_desc = "NORMAL TIMED CYCLE"
+
+    # Header
+    title_surf = font_bold.render("RSU / V2I", True, (80, 215, 255))
+    screen.blit(title_surf, (px + 12, py + 7))
+    badge_surf = font_small.render(f"[{preempt_badge}]", True, badge_col)
+    screen.blit(badge_surf, (px + panel_w - badge_surf.get_width() - 12, py + 8))
+    pygame.draw.line(screen, C_PANEL_BORDER, (px + 8, py + 26), (px + panel_w - 8, py + 26), 1)
 
     comm_st = v2i_channel.comm_state if v2i_channel else "OFFLINE"
     st_col = (60, 220, 120) if comm_st in ("DELIVERED", "IN_RANGE", "TRANSMITTED") else (
         (255, 215, 60) if comm_st == "OUT_OF_RANGE" else (255, 80, 80)
     )
 
-    req_received = signal_controller.emergency_request_received
-    latest_req = signal_controller.latest_emergency_request
-    if latest_req:
-        info_str = f"ETA: {latest_req.get('eta', 0.0):.1f}s | Pri: {latest_req.get('priority', 'HIGH')}"
-    else:
-        info_str = "No payload buffered"
+    tx_cnt = v2i_channel.packets_sent if v2i_channel else 0
+    rx_cnt = v2i_channel.packets_delivered if v2i_channel else 0
+    drop_cnt = v2i_channel.packets_dropped if v2i_channel else 0
 
-    amb = traffic_manager.ambulance if traffic_manager else None
+    val_x = px + 116
+    val_max_w = panel_w - 128
+
+    if detailed:
+        lines = [
+            ("Intersection:", f"{signal_controller.intersection_id} (RSU-01)", (230, 235, 245), False),
+            ("Signal Phase:", f"{phase_name} ({time_left:04.1f}s)", (240, 240, 240), False),
+            ("Priority    :", preempt_badge, badge_col, True),
+            ("Preemption  :", preempt_desc, badge_col, False),
+            ("Safety Mutex:", "MUTEX ENFORCED", (60, 225, 130), True),
+            ("V2I Link    :", f"{comm_st} (400px DSRC)", st_col, False),
+            ("RSU Packets :", f"TX: {tx_cnt}  RX: {rx_cnt}  DROP: {drop_cnt}", (200, 210, 230), False),
+        ]
+    else:
+        lines = [
+            ("Intersection:", signal_controller.intersection_id, (230, 235, 245), False),
+            ("Signal Phase:", phase_name, (240, 240, 240), False),
+            ("Time Left   :", f"{time_left:04.1f}s / {total_dur:04.1f}s", (240, 240, 240), False),
+            ("Priority    :", preempt_badge, badge_col, True),
+            ("Preemption  :", preempt_desc, badge_col, False),
+            ("V2I Link    :", comm_st, st_col, False),
+            ("Safety Mutex:", "MUTEX ENFORCED", (60, 225, 130), True),
+        ]
+
+    prev_clip = screen.get_clip()
+    screen.set_clip(pygame.Rect(px + 2, py + 27, panel_w - 4, panel_h - 29))
+
+    # Render lines
+    start_y = py + 28
+    row_h = 16
+    for i, (lbl, val, col, is_bold) in enumerate(lines):
+        ly = start_y + i * row_h
+        screen.blit(font_small.render(lbl, True, C_TEXT_DIM), (px + 12, ly))
+        val_fitted = fit_text_to_width(font_bold if is_bold else font_small, val, val_max_w)
+        screen.blit(font_bold.render(val_fitted, True, col) if is_bold else font_small.render(val_fitted, True, col), (val_x, ly))
+
+    # Phase duration mini progress bar
+    progress = 1.0 - (time_left / max(total_dur, 0.1))
+    bar_x, bar_y, bar_w, bar_h = px + 12, py + 144, panel_w - 24, 6
+    pygame.draw.rect(screen, (30, 40, 55), (bar_x, bar_y, bar_w, bar_h), border_radius=3)
+    bar_fill_col = (255, 210, 40) if "YELLOW" in phase_name else ((60, 220, 120) if "GREEN" in phase_name else (255, 80, 80))
+    pygame.draw.rect(screen, bar_fill_col, (bar_x, bar_y, int(bar_w * max(0.0, min(1.0, progress))), bar_h), border_radius=3)
+    pygame.draw.rect(screen, C_PANEL_BORDER, (bar_x, bar_y, bar_w, bar_h), 1, border_radius=3)
+
+    # Footer
+    foot_div_y = py + 158
+    pygame.draw.line(screen, C_PANEL_BORDER, (px + 8, foot_div_y), (px + panel_w - 8, foot_div_y), 1)
+    foot_txt = "SMART INFRASTRUCTURE & PREEMPTION" if detailed else "INFRASTRUCTURE COORDINATION (RSU-01)"
+    f_fitted = fit_text_to_width(font_small, foot_txt, panel_w - 24)
+    screen.blit(font_small.render(f_fitted, True, (80, 215, 255)), (px + 12, foot_div_y + 4))
+
+    screen.set_clip(prev_clip)
+
+
+def draw_v2v_hud_card(
+    screen: pygame.Surface,
+    traffic_manager,
+    font_bold,
+    font_normal,
+    font_small,
+    px: int = 894,
+    py: int = 52,
+    panel_w: int = 370,
+    panel_h: int = 126,
+    detailed: bool = True,
+) -> None:
+    """Render Card 4: V2V SAFETY (Vehicle-to-Vehicle) Communication & Hazard Avoidance."""
+    surf = pygame.Surface((panel_w, panel_h), pygame.SRCALPHA)
+    surf.fill(C_PANEL_BG)
+    screen.blit(surf, (px, py))
+
+    amb = getattr(traffic_manager, "ambulance", None) if traffic_manager else None
     v2v_threat_id = getattr(amb, "v2v_detected_vehicle_id", None) if amb else None
     if not v2v_threat_id and amb and getattr(amb, "latest_v2v_threat", None):
         v2v_threat_id = amb.latest_v2v_threat.sender_id
     v2v_peer = v2v_threat_id or "C-01"
 
-    val_x = v_px + 126
-    val_max_w = v_panel_w - 138
+    v2v_risk = getattr(amb, "v2v_risk_state", "NONE") if amb else "NONE"
+    v2v_ttc = getattr(amb, "v2v_ttc", float("inf")) if amb else float("inf")
+    is_evading = getattr(amb, "is_v2v_evading", False) if amb else False
+    is_braking = getattr(amb, "v2v_emergency_braking", False) if amb else False
+    evasion_done = getattr(amb, "v2v_evasion_complete", False) if amb else False
 
-    lines = [
-        ("Intersection ID :", f"{signal_controller.intersection_id} | Preempt: {preempt_badge}", preempt_col, True),
-        ("Signal Phase    :", f"{phase_name} ({time_left:04.1f}s/{total_dur:04.1f}s)", (240, 240, 240), False),
-        ("Safety Mutex    :", "✓ MUTEX ENFORCED (NO CONFLICT GREEN)", (60, 225, 130), True),
-        ("V2I Comm State  :", f"{comm_st} | RSU Range: 400px", st_col, False),
-        ("RSU Packets     :", f"TX: {v2i_channel.packets_sent if v2i_channel else 0} | RX: {v2i_channel.packets_delivered if v2i_channel else 0} | Drop: {v2i_channel.packets_dropped if v2i_channel else 0}", (200, 210, 230), False),
-        ("RSU Reception   :", "RECEIVED & BUFFERED" if req_received else "AWAITING IN-RANGE TX", (60, 220, 120) if req_received else C_TEXT_DIM, False),
-        ("V2I Payload     :", info_str, (255, 235, 100) if latest_req else C_TEXT_DIM, False),
-        ("V2V Peer Link   :", f"AMB-01 ↔ {v2v_peer} (10 Hz DSRC / 200px)", (120, 210, 255), False),
-    ]
+    # Check peer distance
+    peer_dist_str = "CLEAR"
+    in_comm_range = False
+    if amb and traffic_manager and hasattr(traffic_manager, "vehicles"):
+        for v in traffic_manager.vehicles:
+            if v.vehicle_id == v2v_peer:
+                d = math.hypot(v.x - amb.x, v.y - amb.y)
+                peer_dist_str = f"{d:.1f} px"
+                in_comm_range = d <= 200.0
+                break
+
+    # Determine badges and border colors
+    if v2v_risk == "CRITICAL" or is_braking:
+        badge_text = "CRITICAL"
+        badge_col = (255, 65, 65)
+        border_col = (255, 75, 75)
+    elif is_evading:
+        badge_text = "EVADING"
+        badge_col = (255, 175, 45)
+        border_col = (255, 175, 45)
+    elif v2v_risk == "WARNING":
+        badge_text = "WARNING"
+        badge_col = (255, 215, 60)
+        border_col = (255, 215, 60)
+    elif evasion_done or v2v_risk == "SAFE":
+        badge_text = "SAFE"
+        badge_col = (60, 225, 130)
+        border_col = (40, 160, 110)
+    else:
+        badge_text = "STANDBY"
+        badge_col = C_TEXT_DIM
+        border_col = C_PANEL_BORDER
+
+    pygame.draw.rect(screen, border_col, (px, py, panel_w, panel_h), 2, border_radius=8)
+
+    # Header
+    title_surf = font_bold.render("V2V SAFETY", True, (255, 185, 45))
+    screen.blit(title_surf, (px + 12, py + 7))
+    badge_surf = font_small.render(f"[{badge_text}]", True, badge_col)
+    screen.blit(badge_surf, (px + panel_w - badge_surf.get_width() - 12, py + 8))
+    pygame.draw.line(screen, (70, 95, 130), (px + 8, py + 26), (px + panel_w - 8, py + 26), 1)
+
+    # Response text
+    if is_evading:
+        resp_txt = "LATERAL SHIFT (LANE 2)"
+        resp_col = (255, 195, 45)
+    elif is_braking:
+        resp_txt = "EMERGENCY BRAKE"
+        resp_col = (255, 75, 75)
+    elif evasion_done:
+        resp_txt = "SAFE (LANE 2 CLEAR)"
+        resp_col = (60, 225, 130)
+    elif v2v_risk == "CRITICAL":
+        resp_txt = "EVASIVE MANEUVER"
+        resp_col = (255, 75, 75)
+    elif v2v_risk == "WARNING":
+        resp_txt = "PREPARE"
+        resp_col = (255, 215, 60)
+    else:
+        resp_txt = "MONITORING"
+        resp_col = (60, 225, 130) if v2v_risk == "SAFE" else C_TEXT_DIM
+
+    ttc_str = f"{v2v_ttc:.2f} s" if v2v_ttc < 99.0 else "SAFE (>4.0s)"
+    link_str = "CONNECTED" if (in_comm_range or v2v_risk in ("WARNING", "CRITICAL") or is_evading or evasion_done) else "STANDBY"
+    link_col = (60, 225, 130) if link_str == "CONNECTED" else C_TEXT_DIM
+
+    val_x = px + 116
+    val_max_w = panel_w - 128
+
+    if detailed:
+        lines = [
+            ("Peer Vehicle:", f"{v2v_peer} (Civilian Lead)", (230, 235, 245), False),
+            ("V2V Link    :", f"{link_str} (10 Hz DSRC)", link_col, False),
+            ("Distance    :", peer_dist_str, (200, 215, 235), False),
+            ("TTC         :", ttc_str, (255, 75, 75) if v2v_risk == "CRITICAL" else ((255, 215, 60) if v2v_risk == "WARNING" else (60, 225, 130)), True),
+            ("Peer Risk   :", v2v_risk if v2v_risk != "NONE" else "SAFE", badge_col, True),
+            ("Action      :", resp_txt, resp_col, True),
+        ]
+    else:
+        lines = [
+            ("Peer Vehicle:", v2v_peer, (230, 235, 245), False),
+            ("V2V Link    :", link_str, link_col, False),
+            ("TTC         :", ttc_str, (255, 75, 75) if v2v_risk == "CRITICAL" else ((255, 215, 60) if v2v_risk == "WARNING" else (60, 225, 130)), True),
+            ("Peer Risk   :", v2v_risk if v2v_risk != "NONE" else "SAFE", badge_col, True),
+            ("Response    :", resp_txt, resp_col, True),
+        ]
 
     prev_clip = screen.get_clip()
-    screen.set_clip(pygame.Rect(v_px + 2, v_py + 26, v_panel_w - 4, v_panel_h - 66))
+    screen.set_clip(pygame.Rect(px + 2, py + 27, panel_w - 4, panel_h - 29))
 
-    row_h = 17
+    avail_h = panel_h - 32
+    row_h = min(15, avail_h // len(lines))
     for i, (lbl, val, col, is_bold) in enumerate(lines):
-        ly = v_py + 28 + i * row_h
-        screen.blit(font_small.render(lbl, True, C_TEXT_DIM), (v_px + 12, ly))
+        ly = py + 29 + i * row_h
+        screen.blit(font_small.render(lbl, True, C_TEXT_DIM), (px + 12, ly))
         val_fitted = fit_text_to_width(font_bold if is_bold else font_small, val, val_max_w)
         screen.blit(font_bold.render(val_fitted, True, col) if is_bold else font_small.render(val_fitted, True, col), (val_x, ly))
 
     screen.set_clip(prev_clip)
 
-    # Footer banner
-    foot_div_y = v_py + v_panel_h - 40
-    pygame.draw.line(screen, C_PANEL_BORDER, (v_px + 8, foot_div_y), (v_px + v_panel_w - 8, foot_div_y), 1)
-    phase9_chain_badge = "V2I: RSU Preemption  |  V2V: Collision Avoidance"
-    b_fitted = fit_text_to_width(font_small, phase9_chain_badge, v_panel_w - 24)
-    screen.blit(font_small.render(b_fitted, True, (80, 215, 255)), (v_px + 12, foot_div_y + 4))
-    sub_fitted = fit_text_to_width(font_normal, "Integrated Dual-Layer Connected Vehicle System", v_panel_w - 24)
-    screen.blit(font_normal.render(sub_fitted, True, C_TEXT_DIM), (v_px + 12, foot_div_y + 18))
+
+def draw_v2p_hud_card(
+    screen: pygame.Surface,
+    traffic_manager,
+    font_bold,
+    font_normal,
+    font_small,
+    px: int = 894,
+    py: int = 186,
+    panel_w: int = 370,
+    panel_h: int = 158,
+    sim_time: float = 0.0,
+    detailed: bool = True,
+) -> None:
+    """Render Card 5: V2P SAFETY (Vehicle-to-Pedestrian) Communication & Conflict State."""
+    surf = pygame.Surface((panel_w, panel_h), pygame.SRCALPHA)
+    surf.fill(C_PANEL_BG)
+    screen.blit(surf, (px, py))
+
+    # Safely retrieve pedestrian, ambulance, and V2P prediction objects
+    ped = getattr(traffic_manager, "pedestrian", None) if traffic_manager else None
+    amb = getattr(traffic_manager, "ambulance", None) if traffic_manager else None
+    pred = getattr(amb, "latest_v2p_prediction", None) if amb else None
+    if pred is None and traffic_manager:
+        pred = getattr(traffic_manager, "latest_v2p_prediction", None)
+
+    ped_active = bool(getattr(ped, "active", False))
+    ped_id = getattr(ped, "pedestrian_id", "P-01") if ped else "P-01"
+
+    # Crosswalk status string
+    raw_st = getattr(ped, "crosswalk_state", None)
+    if hasattr(raw_st, "value"):
+        status_val = raw_st.value
+    elif raw_st is not None:
+        status_val = str(raw_st)
+    else:
+        status_val = "STANDBY"
+
+    if not ped_active and status_val == "INACTIVE":
+        status_val = "STANDBY"
+
+    # V2P Link (Comm) status
+    in_range = bool(getattr(amb, "v2p_pedestrian_in_range", False)) if amb else False
+    has_telem = bool(getattr(amb, "latest_v2p_telemetry", None) is not None) if amb else False
+    if in_range or has_telem:
+        v2p_link_str = "RECEIVED"
+        v2p_link_col = (60, 225, 130)
+    elif ped_active:
+        v2p_link_str = "WAITING"
+        v2p_link_col = (255, 215, 60)
+    else:
+        v2p_link_str = "STANDBY"
+        v2p_link_col = C_TEXT_DIM
+
+    # AI Prediction vs V2P Message distinction
+    pred_available = bool(getattr(pred, "prediction_available", False)) if pred else False
+    is_conflict = bool(getattr(pred, "predicted_conflict", False) or getattr(pred, "risk_state", "") == "PREDICTED_CONFLICT") if pred else False
+    is_warning = bool(getattr(pred, "risk_state", "") == "PREDICTED_WARNING") if pred else False
+
+    v2p_resp = getattr(amb, "v2p_response_state", None)
+    if hasattr(v2p_resp, "value"):
+        v2p_resp = v2p_resp.value
+    elif v2p_resp is not None:
+        v2p_resp = str(v2p_resp)
+
+    if status_val == "CLEARED" or v2p_resp == "V2P_RESUME":
+        ai_pred_str = "CLEAR"
+        ai_pred_col = (60, 225, 130)
+        risk_str = "LOW"
+        risk_col = (60, 225, 130)
+        decision_str = "RESUME"
+        decision_col = (60, 225, 130)
+        badge_text = "CLEARED" if status_val == "CLEARED" else "RESUME"
+        badge_col = (80, 215, 255)
+        border_col = (40, 180, 205)
+    elif v2p_resp == "V2P_YIELD_STOP" or is_conflict:
+        ai_pred_str = "CONFLICT"
+        ai_pred_col = (255, 65, 65)
+        risk_str = "HIGH"
+        risk_col = (255, 65, 65)
+        decision_str = "YIELD STOP"
+        decision_col = (255, 65, 65)
+        badge_text = "YIELD STOP" if v2p_resp == "V2P_YIELD_STOP" else "CONFLICT"
+        badge_col = (255, 65, 65)
+        border_col = (255, 75, 75)
+    elif v2p_resp == "V2P_PREPARE_YIELD" or is_warning:
+        ai_pred_str = "WARNING"
+        ai_pred_col = (255, 175, 45)
+        risk_str = "WARNING"
+        risk_col = (255, 175, 45)
+        decision_str = "PREPARE YIELD"
+        decision_col = (255, 175, 45)
+        badge_text = "WARNING"
+        badge_col = (255, 175, 45)
+        border_col = (255, 175, 45)
+    elif ped_active:
+        ai_pred_str = "SAFE" if pred_available else "MONITORING"
+        ai_pred_col = (60, 225, 130) if pred_available else (255, 215, 60)
+        risk_str = "SAFE"
+        risk_col = (60, 225, 130)
+        decision_str = "MONITORING"
+        decision_col = (60, 225, 130)
+        badge_text = "ACTIVE"
+        badge_col = (60, 225, 130)
+        border_col = (40, 180, 205)
+    else:
+        ai_pred_str = "STANDBY"
+        ai_pred_col = C_TEXT_DIM
+        risk_str = "SAFE"
+        risk_col = C_TEXT_DIM
+        decision_str = "MONITORING"
+        decision_col = C_TEXT_DIM
+        badge_text = "STANDBY"
+        badge_col = C_TEXT_DIM
+        border_col = (50, 75, 105)
+
+    # TTC string
+    ttc_val = getattr(pred, "ttc", None) if pred else None
+    if ttc_val is not None and math.isfinite(ttc_val) and ttc_val < 99.0 and status_val != "CLEARED":
+        ttc_str = f"{ttc_val:.2f} s"
+    else:
+        ttc_str = "--"
+
+    # Status color for Crosswalk status
+    if status_val == "CLEARED":
+        st_col = (60, 225, 130)
+    elif status_val == "CROSSING":
+        st_col = (255, 160, 45) if is_conflict or is_warning else (80, 215, 255)
+    elif status_val == "APPROACHING":
+        st_col = (255, 215, 60)
+    else:
+        st_col = C_TEXT_DIM
+
+    # Card border
+    pygame.draw.rect(screen, border_col, (px, py, panel_w, panel_h), 2, border_radius=8)
+
+    # Header: Title and Badge
+    title_surf = font_bold.render("V2P SAFETY", True, (80, 220, 240))
+    screen.blit(title_surf, (px + 12, py + 7))
+    badge_surf = font_small.render(f"[{badge_text}]", True, badge_col)
+    screen.blit(badge_surf, (px + panel_w - badge_surf.get_width() - 12, py + 8))
+    pygame.draw.line(screen, (45, 75, 110), (px + 8, py + 26), (px + panel_w - 8, py + 26), 1)
+
+    val_x = px + 116
+    val_max_w = panel_w - 128
+
+    # Multi-vehicle V2P impact status
+    other_affected = [
+        getattr(v, "vehicle_id", "CIV")
+        for v in (getattr(traffic_manager, "vehicles", []) if traffic_manager else [])
+        if str(getattr(v, "v2p_response_state", "")).endswith(("YIELD_STOP", "PREPARE_YIELD"))
+        or getattr(v, "v2p_risk_state", "") in ("PREDICTED_CONFLICT", "PREDICTED_WARNING")
+    ]
+    if other_affected:
+        other_str = f"{len(other_affected)} AT RISK ({', '.join(other_affected)})"
+        other_col = (255, 175, 45)
+    else:
+        other_str = "0 AT RISK (CLEAR)"
+        other_col = (60, 225, 130)
+
+    if detailed:
+        lines = [
+            ("Pedestrian  :", f"{ped_id} (North Crosswalk)", (230, 235, 245), False),
+            ("Status      :", status_val, st_col, True),
+            ("V2P Link    :", f"P-01 → AMB [{v2p_link_str}]", v2p_link_col, True),
+            ("AI Predict  :", ai_pred_str, ai_pred_col, True),
+            ("TTC / Risk  :", f"{ttc_str} | {risk_str}", risk_col, True),
+            ("Decision    :", decision_str, decision_col, True),
+            ("Other Vehs  :", other_str, other_col, True),
+        ]
+    else:
+        lines = [
+            ("Pedestrian  :", ped_id, (230, 235, 245), False),
+            ("Status      :", status_val, st_col, True),
+            ("V2P Link    :", v2p_link_str, v2p_link_col, True),
+            ("AI Predict  :", ai_pred_str, ai_pred_col, True),
+            ("TTC / Risk  :", f"{ttc_str} | {risk_str}", risk_col, True),
+            ("Action      :", decision_str, decision_col, True),
+            ("Other Vehs  :", other_str, other_col, True),
+        ]
+
+    prev_clip = screen.get_clip()
+    screen.set_clip(pygame.Rect(px + 2, py + 27, panel_w - 4, panel_h - 29))
+
+    avail_h = panel_h - 32
+    row_h = min(17, avail_h // len(lines))
+    for i, (lbl, val, col, is_bold) in enumerate(lines):
+        ly = py + 29 + i * row_h
+        screen.blit(font_small.render(lbl, True, C_TEXT_DIM), (px + 12, ly))
+        val_fitted = fit_text_to_width(font_bold if is_bold else font_small, val, val_max_w)
+        screen.blit(font_bold.render(val_fitted, True, col) if is_bold else font_small.render(val_fitted, True, col), (val_x, ly))
+
+    screen.set_clip(prev_clip)
 
 
 def draw_hud(
@@ -1586,7 +2127,7 @@ def draw_hud(
     font_small=None,
     show_ai: bool = True,
 ) -> None:
-    """Draw the smart intersection controller HUD and telemetry panels."""
+    """Draw the balanced 6-card smart intersection controller HUD and telemetry panels."""
     w, h = screen.get_size()
     if font_small is None:
         font_small = pygame.font.SysFont("consolas", 12, bold=True)
@@ -1604,7 +2145,7 @@ def draw_hud(
     screen.blit(title_surf, (margin_x, 8))
     pygame.draw.rect(screen, C_PANEL_BORDER, (margin_x, 8, w - 2 * margin_x, banner_h), 1, border_radius=6)
 
-    title_text = "INTEGRATED V2X SMART INTERSECTION — V2I PREEMPTION & V2V AVOIDANCE (PHASE 13)"
+    title_text = "INTEGRATED V2X SMART INTERSECTION — V2I PREEMPTION, V2V AVOIDANCE & V2P VRU SAFETY (PHASE 14)"
     title_max_w = w - 2 * margin_x - 240
     title_fitted = fit_text_to_width(font_title, title_text, title_max_w)
     title_render = font_title.render(title_fitted, True, C_TITLE)
@@ -1617,371 +2158,83 @@ def draw_hud(
     # Controls bar at bottom
     controls_h = 28
     controls_y = h - controls_h - 6
-    bottom_gap = 6
-    bot_panel_h = 224
-    bot_panel_y = controls_y - bottom_gap - bot_panel_h
 
-    # 2 & 3. Left Side Panels (Dual AI & Safety Fusion Cards vs Classic RSU)
-    if show_ai:
-        # Upper Left: Dedicated AI Trajectory Prediction HUD Card
-        draw_ai_hud_card(
-            screen=screen,
-            traffic_manager=traffic_manager,
-            font_bold=font_bold,
-            font_normal=font_normal,
-            font_small=font_small,
-            px=px,
-            py=52,
-            panel_w=panel_w,
-            panel_h=132,
-        )
+    # ── Left Column (X = px = 16, W = 370) ───────────────────────────────────
+    # Card 1: AI PREDICTION (py = 52, h = 126)
+    draw_ai_hud_card(
+        screen=screen,
+        traffic_manager=traffic_manager,
+        font_bold=font_bold,
+        font_normal=font_normal,
+        font_small=font_small,
+        px=px,
+        py=52,
+        panel_w=panel_w,
+        panel_h=126,
+        detailed=show_ai,
+    )
 
-        # Mid Left: Dedicated Safety Fusion & AI/TTC Distinction Card
-        draw_safety_fusion_hud_card(
-            screen=screen,
-            traffic_manager=traffic_manager,
-            font_bold=font_bold,
-            font_normal=font_normal,
-            font_small=font_small,
-            px=px,
-            py=188,
-            panel_w=panel_w,
-            panel_h=152,
-        )
+    # Card 2: SAFETY FUSION (py = 186, h = 158)
+    draw_safety_fusion_hud_card(
+        screen=screen,
+        traffic_manager=traffic_manager,
+        font_bold=font_bold,
+        font_normal=font_normal,
+        font_small=font_small,
+        px=px,
+        py=186,
+        panel_w=panel_w,
+        panel_h=158,
+        detailed=show_ai,
+    )
 
-        # Bottom Left: Combined RSU Infrastructure & V2X Link
-        draw_rsu_combined_panel(
-            screen=screen,
-            signal_controller=signal_controller,
-            v2i_channel=v2i_channel,
-            traffic_manager=traffic_manager,
-            font_bold=font_bold,
-            font_normal=font_normal,
-            font_small=font_small,
-            v_px=px,
-            v_py=bot_panel_y,
-            v_panel_w=panel_w,
-            v_panel_h=bot_panel_h,
-        )
-    else:
-        # Classic RSU Controller Panel (when AI toggle is OFF)
-        c_panel_h = 250
-        p_surf = pygame.Surface((panel_w, c_panel_h), pygame.SRCALPHA)
-        p_surf.fill(C_PANEL_BG)
-        screen.blit(p_surf, (px, 52))
-        pygame.draw.rect(screen, C_PANEL_BORDER, (px, 52, panel_w, c_panel_h), 2, border_radius=8)
+    # Card 3: RSU / V2I (py = 490, h = 190) — Bottom-Left
+    draw_rsu_v2i_hud_card(
+        screen=screen,
+        signal_controller=signal_controller,
+        v2i_channel=v2i_channel,
+        traffic_manager=traffic_manager,
+        font_bold=font_bold,
+        font_normal=font_normal,
+        font_small=font_small,
+        px=px,
+        py=490,
+        panel_w=panel_w,
+        panel_h=190,
+        detailed=show_ai,
+    )
 
-        rsu_title = font_bold.render("SMART INTERSECTION / RSU-01", True, C_TITLE)
-        screen.blit(rsu_title, (px + 12, 52 + 8))
-        pygame.draw.line(screen, C_PANEL_BORDER, (px + 8, 52 + 28), (px + panel_w - 8, 52 + 28), 1)
+    # ── Right Column (X = rx = 894, W = 370) ─────────────────────────────────
+    # Card 4: V2V SAFETY (py = 52, h = 126)
+    draw_v2v_hud_card(
+        screen=screen,
+        traffic_manager=traffic_manager,
+        font_bold=font_bold,
+        font_normal=font_normal,
+        font_small=font_small,
+        px=rx,
+        py=52,
+        panel_w=panel_w,
+        panel_h=126,
+        detailed=show_ai,
+    )
 
-        curr_phase = signal_controller.current_phase
-        phase_name = curr_phase.value.replace("_", " ")
-        time_left = signal_controller.time_remaining
-        total_dur = signal_controller.phase_duration
+    # Card 5: V2P SAFETY (py = 186, h = 158)
+    draw_v2p_hud_card(
+        screen=screen,
+        traffic_manager=traffic_manager,
+        font_bold=font_bold,
+        font_normal=font_normal,
+        font_small=font_small,
+        px=rx,
+        py=186,
+        panel_w=panel_w,
+        panel_h=158,
+        sim_time=sim_time,
+        detailed=show_ai,
+    )
 
-        if curr_phase == CyclePhase.EMERGENCY_SOUTH_GREEN:
-            preempt_badge = "ACTIVE (SOUTH GREEN)"
-            preempt_col = (60, 220, 120)
-            mode_str = "Mode: EMERGENCY PREEMPTION (SOUTH PRIORITY)"
-        elif curr_phase == CyclePhase.EMERGENCY_TERMINATING:
-            preempt_badge = "TERMINATING (SOUTH YELLOW)"
-            preempt_col = (255, 215, 60)
-            mode_str = "Mode: EMERGENCY TERMINATING (YELLOW CLEARANCE)"
-        elif curr_phase in (CyclePhase.RECOVERY_ALL_RED, CyclePhase.PREEMPTION_ALL_RED):
-            preempt_badge = "ALL-RED CLEARANCE"
-            preempt_col = (255, 80, 80)
-            mode_str = "Mode: ALL-RED SAFETY GATE CLEARANCE"
-        elif curr_phase == CyclePhase.PREEMPTION_YELLOW:
-            preempt_badge = "CLEARING (YELLOW)"
-            preempt_col = (255, 215, 60)
-            mode_str = "Mode: PREEMPTION YELLOW CLEARANCE"
-        elif getattr(signal_controller, "preemption_requested", False):
-            preempt_badge = "REQUESTED"
-            preempt_col = (255, 215, 60)
-            mode_str = "Mode: PREEMPTION REQUESTED (QUEUED)"
-        else:
-            preempt_badge = "NORMAL OPERATION"
-            preempt_col = C_TEXT_DIM
-            mode_str = "Mode: NORMAL TIMED CYCLE (COORDINATED)"
-
-        priority_status = getattr(signal_controller, "rsu_priority_status", "INACTIVE")
-        priority_col = (60, 220, 120) if priority_status == "ACTIVE" else (
-            (255, 215, 60) if priority_status == "TERMINATING" else C_TEXT_DIM
-        )
-
-        lines = [
-            ("Intersection ID :", signal_controller.intersection_id, C_TEXT_NORMAL),
-            ("Preemption State:", preempt_badge, preempt_col),
-            ("Emergency Priority:", priority_status, priority_col),
-            ("Current Phase   :", phase_name, (255, 215, 60) if "YELLOW" in phase_name else ((60, 220, 120) if "GREEN" in phase_name else (255, 80, 80))),
-            ("Phase Timer     :", f"{time_left:04.1f}s / {total_dur:04.1f}s", (240, 240, 240)),
-            ("Cycle Count     :", f"Cycle #{signal_controller.cycle_count}", C_TEXT_DIM),
-        ]
-
-        val_x = px + 140
-        val_max_w = panel_w - 152
-        for i, (label, val, col) in enumerate(lines):
-            ly = 52 + 34 + i * 19
-            screen.blit(font_normal.render(label, True, C_TEXT_DIM), (px + 12, ly))
-            val_fitted = fit_text_to_width(font_bold, val, val_max_w)
-            screen.blit(font_bold.render(val_fitted, True, col), (val_x, ly))
-
-        progress = 1.0 - (time_left / max(total_dur, 0.1))
-        bar_x, bar_y, bar_w, bar_h = px + 12, 52 + 154, panel_w - 24, 10
-        pygame.draw.rect(screen, (30, 40, 55), (bar_x, bar_y, bar_w, bar_h), border_radius=5)
-        bar_fill_col = (255, 210, 40) if "YELLOW" in phase_name else (60, 220, 120)
-        pygame.draw.rect(screen, bar_fill_col, (bar_x, bar_y, int(bar_w * progress), bar_h), border_radius=5)
-        pygame.draw.rect(screen, C_PANEL_BORDER, (bar_x, bar_y, bar_w, bar_h), 1, border_radius=5)
-
-        safe_badge = "✓ MUTEX ENFORCED (NO CONFLICTING GREEN)"
-        safe_surf = font_normal.render(fit_text_to_width(font_normal, safe_badge, panel_w - 24), True, (60, 225, 130))
-        screen.blit(safe_surf, (px + 12, 52 + 176))
-
-        mode_txt = font_normal.render(fit_text_to_width(font_normal, mode_str, panel_w - 24), True, (255, 215, 60) if getattr(signal_controller, "preemption_active", False) or getattr(signal_controller, "preemption_clearing", False) or getattr(signal_controller, "emergency_terminating", False) else C_TEXT_DIM)
-        screen.blit(mode_txt, (px + 12, 52 + 200))
-
-        # Classic Bottom-Left Panel: V2I Wireless Communication & Telemetry
-        v_surf = pygame.Surface((panel_w, bot_panel_h), pygame.SRCALPHA)
-        v_surf.fill(C_PANEL_BG)
-        screen.blit(v_surf, (px, bot_panel_y))
-        pygame.draw.rect(screen, C_PANEL_BORDER, (px, bot_panel_y, panel_w, bot_panel_h), 2, border_radius=8)
-
-        v2i_title = font_bold.render("V2X WIRELESS (V2I RSU + V2V PEER)", True, (80, 215, 255))
-        screen.blit(v2i_title, (px + 12, bot_panel_y + 6))
-        pygame.draw.line(screen, C_PANEL_BORDER, (px + 8, bot_panel_y + 25), (px + panel_w - 8, bot_panel_y + 25), 1)
-
-        comm_st = v2i_channel.comm_state if v2i_channel else "OFFLINE"
-        st_col = (60, 220, 120) if comm_st in ("DELIVERED", "IN_RANGE", "TRANSMITTED") else (
-            (255, 215, 60) if comm_st == "OUT_OF_RANGE" else (255, 80, 80)
-        )
-
-        req_received = signal_controller.emergency_request_received
-        latest_req = signal_controller.latest_emergency_request
-
-        v_lines = [
-            ("V2I Comm State  :", comm_st, st_col),
-            ("RSU Link (400px):", f"TX: {v2i_channel.packets_sent if v2i_channel else 0} | RX: {v2i_channel.packets_delivered if v2i_channel else 0} | Drop: {v2i_channel.packets_dropped if v2i_channel else 0}", (200, 210, 230)),
-            ("RSU Reception   :", "RECEIVED & BUFFERED" if req_received else "AWAITING IN-RANGE TX", (60, 220, 120) if req_received else C_TEXT_DIM),
-        ]
-
-        for i, (label, val, col) in enumerate(v_lines):
-            ly = bot_panel_y + 30 + i * 18
-            screen.blit(font_normal.render(label, True, C_TEXT_DIM), (px + 12, ly))
-            val_fitted = fit_text_to_width(font_bold, val, val_max_w)
-            screen.blit(font_bold.render(val_fitted, True, col), (val_x, ly))
-
-        if latest_req:
-            info_str = f"ETA: {latest_req.get('eta', 0.0):.1f}s | Priority: {latest_req.get('priority', 'HIGH')}"
-            info_col = (255, 235, 100)
-        else:
-            info_str = "No payload buffered"
-            info_col = C_TEXT_DIM
-
-        screen.blit(font_normal.render("V2I Payload     :", True, C_TEXT_DIM), (px + 12, bot_panel_y + 86))
-        info_fitted = fit_text_to_width(font_bold, info_str, val_max_w)
-        screen.blit(font_bold.render(info_fitted, True, info_col), (val_x, bot_panel_y + 86))
-
-        pygame.draw.line(screen, C_PANEL_BORDER, (px + 8, bot_panel_y + 108), (px + panel_w - 8, bot_panel_y + 108), 1)
-
-        amb = traffic_manager.ambulance if traffic_manager else None
-        v2v_threat_id = getattr(amb, "v2v_detected_vehicle_id", None) if amb else None
-        if not v2v_threat_id and amb and getattr(amb, "latest_v2v_threat", None):
-            v2v_threat_id = amb.latest_v2v_threat.sender_id
-        v2v_peer = v2v_threat_id or "C-01"
-        v2v_risk = getattr(amb, "v2v_risk_state", "NONE") if amb else "NONE"
-        v2v_ttc = getattr(amb, "v2v_ttc", float("inf")) if amb else float("inf")
-        is_evading = getattr(amb, "is_v2v_evading", False) if amb else False
-        is_braking = getattr(amb, "v2v_emergency_braking", False) if amb else False
-        evasion_done = getattr(amb, "v2v_evasion_complete", False) if amb else False
-
-        if v2v_risk == "CRITICAL" or is_braking:
-            v2v_badge_col = (255, 65, 65)
-            v2v_status_txt = f"CRITICAL (TTC: {v2v_ttc:.2f}s)" if v2v_ttc < 99.0 else "CRITICAL RISK"
-        elif is_evading:
-            v2v_badge_col = (255, 175, 45)
-            v2v_status_txt = f"EVASIVE MANEUVER (TTC: {v2v_ttc:.2f}s)"
-        elif evasion_done:
-            v2v_badge_col = (60, 225, 130)
-            v2v_status_txt = "EVASION COMPLETE (SAFE)"
-        elif v2v_risk == "WARNING":
-            v2v_badge_col = (255, 215, 60)
-            v2v_status_txt = f"WARNING (TTC: {v2v_ttc:.2f}s)"
-        elif v2v_risk == "SAFE":
-            v2v_badge_col = (60, 225, 130)
-            v2v_status_txt = f"SAFE (TTC: {v2v_ttc:.1f}s)"
-        else:
-            v2v_badge_col = C_TEXT_DIM
-            v2v_status_txt = "STANDBY / MONITORING"
-
-        v2v_title_surf = font_bold.render(f"V2V PEER LINK : AMB-01 ↔ {v2v_peer}", True, (255, 185, 45) if v2v_risk in ("WARNING", "CRITICAL") or is_evading or is_braking else (120, 210, 255))
-        screen.blit(v2v_title_surf, (px + 12, bot_panel_y + 114))
-
-        screen.blit(font_normal.render("V2V Threat/Risk :", True, C_TEXT_DIM), (px + 12, bot_panel_y + 134))
-        threat_fitted = fit_text_to_width(font_bold, v2v_status_txt, val_max_w)
-        screen.blit(font_bold.render(threat_fitted, True, v2v_badge_col), (val_x, bot_panel_y + 134))
-
-        if is_evading:
-            resp_txt = "⇗ LATERAL SHIFT TO LANE 2"
-            resp_col = (255, 195, 45)
-        elif is_braking:
-            resp_txt = "⛔ EMERGENCY BRAKING (BLOCKED)"
-            resp_col = (255, 75, 75)
-        elif evasion_done:
-            resp_txt = "✓ CORRIDOR CLEAR (CRUISING)"
-            resp_col = (60, 225, 130)
-        elif v2v_risk == "CRITICAL":
-            resp_txt = "⚡ EVASIVE MANEUVER TRIGGERED"
-            resp_col = (255, 75, 75)
-        else:
-            resp_txt = "SAFE FOLLOWING / CRUISE"
-            resp_col = C_TEXT_DIM
-
-        screen.blit(font_normal.render("V2V Response    :", True, C_TEXT_DIM), (px + 12, bot_panel_y + 154))
-        resp_fitted = fit_text_to_width(font_bold, resp_txt, val_max_w)
-        screen.blit(font_bold.render(resp_fitted, True, resp_col), (val_x, bot_panel_y + 154))
-
-        pygame.draw.line(screen, C_PANEL_BORDER, (px + 8, bot_panel_y + 176), (px + panel_w - 8, bot_panel_y + 176), 1)
-        phase9_chain_badge = "V2I: RSU Preemption  |  V2V: Collision Avoidance"
-        screen.blit(font_small.render(phase9_chain_badge, True, (80, 215, 255)), (px + 12, bot_panel_y + 184))
-        screen.blit(font_normal.render("Integrated Dual-Layer Connected Vehicle System", True, C_TEXT_DIM), (px + 12, bot_panel_y + 204))
-
-    # 4. Right Top Panel: RSU Traffic Conflict & AMB-01 Telemetry
-    r_panel_h = 265
-    ry = 52
-
-    rp_surf = pygame.Surface((panel_w, r_panel_h), pygame.SRCALPHA)
-    rp_surf.fill(C_PANEL_BG)
-    screen.blit(rp_surf, (rx, ry))
-    pygame.draw.rect(screen, C_PANEL_BORDER, (rx, ry, panel_w, r_panel_h), 2, border_radius=8)
-
-    sig_title = font_bold.render("CONFLICT ANALYSIS & AMB-01 TELEMETRY", True, C_TITLE)
-    screen.blit(sig_title, (rx + 12, ry + 8))
-    pygame.draw.line(screen, C_PANEL_BORDER, (rx + 8, ry + 27), (rx + panel_w - 8, ry + 27), 1)
-
-    r_val_x = rx + 138
-    r_val_max_w = panel_w - 150
-
-    prev_clip = screen.get_clip()
-    screen.set_clip(pygame.Rect(rx + 2, ry + 28, panel_w - 4, r_panel_h - 30))
-
-    # 4-Approach mini overview bar
-    n_sig = signal_controller.get_signal("NORTH").value
-    s_sig = signal_controller.get_signal("SOUTH").value
-    e_sig = signal_controller.get_signal("EAST").value
-    w_sig = signal_controller.get_signal("WEST").value
-    app_str = f"N: {n_sig[:3]}  S: {s_sig[:3]}  E: {e_sig[:3]}  W: {w_sig[:3]}"
-    screen.blit(font_normal.render("Approach Signals :", True, C_TEXT_DIM), (rx + 12, ry + 32))
-    screen.blit(font_bold.render(app_str, True, (255, 215, 60) if "YEL" in app_str else ((60, 220, 120) if "GRN" in app_str else (255, 90, 90))), (r_val_x, ry + 32))
-
-    # Conflict zone status
-    analysis = getattr(signal_controller, "latest_analysis", None)
-    if analysis:
-        in_cnt = len(analysis.vehicles_in_conflict)
-        if in_cnt > 0:
-            cz_str = f"OCCUPIED ({in_cnt} in zone)"
-            cz_col = (255, 75, 75)
-        elif analysis.conflict_detected:
-            cz_str = f"APPROACHING ({len(analysis.vehicles_approaching_conflict)})"
-            cz_col = (255, 200, 50)
-        else:
-            cz_str = "SAFE (CLEAR 0 in zone)"
-            cz_col = (60, 225, 130)
-
-        gate_str = "GATE CLEARED" if analysis.safe_for_future_preemption else "GATE HELD (OCCUPIED)"
-        gate_col = (60, 225, 130) if analysis.safe_for_future_preemption else (255, 80, 80)
-    else:
-        cz_str = "NORMAL CYCLE (CLEAR)"
-        cz_col = (60, 225, 130)
-        gate_str = "INACTIVE (STANDBY)"
-        gate_col = C_TEXT_DIM
-
-    screen.blit(font_normal.render("Conflict Zone    :", True, C_TEXT_DIM), (rx + 12, ry + 51))
-    cz_fitted = fit_text_to_width(font_bold, cz_str, r_val_max_w)
-    screen.blit(font_bold.render(cz_fitted, True, cz_col), (r_val_x, ry + 51))
-
-    screen.blit(font_normal.render("Preemption Gate  :", True, C_TEXT_DIM), (rx + 12, ry + 70))
-    gate_fitted = fit_text_to_width(font_bold, gate_str, r_val_max_w)
-    screen.blit(font_bold.render(gate_fitted, True, gate_col), (r_val_x, ry + 70))
-
-    # AMB-01 Telemetry Sub-panel
-    pygame.draw.line(screen, C_PANEL_BORDER, (rx + 8, ry + 90), (rx + panel_w - 8, ry + 90), 1)
-    screen.blit(font_bold.render("AMB-01 EMERGENCY TELEMETRY", True, (255, 110, 110)), (rx + 12, ry + 95))
-
-    if traffic_manager and traffic_manager.ambulance:
-        amb = traffic_manager.ambulance
-        kmh = amb.speed * 0.36
-        lane_str = "Lane 2 (Overtake x=628)" if abs(amb.x - 628.0) < 15.0 else "Lane 1 (Primary x=592)"
-        
-        # Determine exact state string
-        if getattr(amb, "cleared", False):
-            st_text = "CLEARED INTERSECTION"
-            st_col = (60, 225, 120)
-        elif getattr(amb, "state", None) == VehicleState.EXITING_INTERSECTION:
-            st_text = "EXITING_INTERSECTION"
-            st_col = (60, 225, 120)
-        elif getattr(amb, "in_intersection", False):
-            st_text = "CROSSING_INTERSECTION"
-            st_col = (60, 225, 120)
-        elif getattr(amb, "is_v2v_evading", False) or getattr(amb, "state", None) == VehicleState.V2V_EVASIVE_MANEUVER:
-            st_text = "V2V EVASIVE MANEUVER"
-            st_col = (255, 165, 35)
-        elif getattr(amb, "v2v_emergency_braking", False) or getattr(amb, "state", None) == VehicleState.V2V_EMERGENCY_BRAKING:
-            st_text = "V2V EMERGENCY BRAKING"
-            st_col = (255, 60, 60)
-        elif getattr(amb, "is_overtaking", False) or getattr(amb, "state", None) == VehicleState.OVERTAKING:
-            st_text = "OVERTAKING IN LANE 2"
-            st_col = (255, 195, 45)
-        elif getattr(amb, "is_authorized", False):
-            st_text = "AUTHORIZED_TO_PROCEED" if amb.speed == 0.0 else "ACCELERATING"
-            st_col = (80, 220, 255)
-        elif amb.speed == 0.0:
-            st_text = "WAITING_AT_RED"
-            st_col = (255, 80, 80)
-        elif amb.braking:
-            st_text = "DECELERATING_FOR_RED"
-            st_col = (255, 215, 60)
-        else:
-            st_text = "APPROACHING"
-            st_col = (60, 220, 120)
-
-        v2v_risk_val = getattr(amb, "v2v_risk_state", "NONE")
-        v2v_ttc_val = getattr(amb, "v2v_ttc", float("inf"))
-        if v2v_risk_val == "CRITICAL":
-            v2v_txt = f"CRITICAL ({v2v_ttc_val:.2f}s)"
-            v2v_col = (255, 65, 65)
-        elif v2v_risk_val == "WARNING":
-            v2v_txt = f"WARNING ({v2v_ttc_val:.2f}s)"
-            v2v_col = (255, 215, 60)
-        elif getattr(amb, "v2v_evasion_complete", False):
-            v2v_txt = "EVASION COMPLETE (SAFE)"
-            v2v_col = (60, 225, 130)
-        elif v2v_risk_val == "SAFE":
-            v2v_txt = f"SAFE ({v2v_ttc_val:.1f}s)"
-            v2v_col = (60, 225, 130)
-        else:
-            v2v_txt = "STANDBY / CLEAR"
-            v2v_col = C_TEXT_DIM
-
-        amb_lines = [
-            ("Vehicle ID / Type:", "AMB-01 (EMERGENCY)", (255, 235, 100)),
-            ("Speed / Heading  :", f"{amb.speed:.0f}px/s ({kmh:.0f} km/h) | S -> N", (230, 235, 245)),
-            ("Navigation State :", st_text, st_col),
-            ("Corridor Lane    :", lane_str, (200, 215, 235)),
-            ("V2V Threat / TTC :", v2v_txt, v2v_col),
-            ("Emergency Priority:", "ACTIVE (SOUTH GREEN)" if getattr(amb, "is_authorized", False) else "AWAITING PREEMPTION", (60, 225, 120) if getattr(amb, "is_authorized", False) else C_TEXT_DIM),
-        ]
-        for i, (label, val, col) in enumerate(amb_lines):
-            ly = ry + 115 + i * 19
-            screen.blit(font_normal.render(label, True, C_TEXT_DIM), (rx + 12, ly))
-            val_fitted = fit_text_to_width(font_bold, val, r_val_max_w)
-            screen.blit(font_bold.render(val_fitted, True, col), (r_val_x, ly))
-    else:
-        screen.blit(font_normal.render("AMB-01 Status : STANDBY / INACTIVE", True, C_TEXT_DIM), (rx + 12, ry + 120))
-
-    screen.set_clip(prev_clip)
-
-    # 5. Right Bottom Panel: Live Event Timeline
+    # Card 6: EVENT TIMELINE (py = 490, h = 190) — Bottom-Right
     draw_event_timeline(
         screen=screen,
         event_logger=event_logger,
@@ -1989,20 +2242,23 @@ def draw_hud(
         font_normal=font_normal,
         font_small=font_small,
         px=rx,
-        py=bot_panel_y,
+        py=490,
         panel_w=panel_w,
-        panel_h=bot_panel_h,
+        panel_h=190,
         traffic_manager=traffic_manager,
+        detailed=show_ai,
     )
 
-    # 6. Bottom Controls Banner
+    # Bottom Controls Banner
     bottom_surf = pygame.Surface((w - 2 * margin_x, controls_h), pygame.SRCALPHA)
     bottom_surf.fill((10, 15, 25, 210))
     screen.blit(bottom_surf, (margin_x, controls_y))
     pygame.draw.rect(screen, C_PANEL_BORDER, (margin_x, controls_y, w - 2 * margin_x, controls_h), 1, border_radius=6)
 
-    controls_text = "INTEGRATED V2X SMART INTERSECTION (PHASE 13)  |  [SPACE] Pause/Resume    [R] Reset    [I] Toggle AI    [ESC / Q] Launcher"
+    mode_txt = "DETAILED" if show_ai else "SIMPLIFIED"
+    controls_text = f"INTEGRATED V2X SMART INTERSECTION (PHASE 14)  |  [SPACE] Pause/Resume    [R] Reset    [I] Mode: {mode_txt}    [ESC / Q] Launcher"
     controls_fitted = fit_text_to_width(font_normal, controls_text, w - 2 * margin_x - 16)
     controls_render = font_normal.render(controls_fitted, True, (190, 205, 225))
     screen.blit(controls_render, (w // 2 - controls_render.get_width() // 2, controls_y + 5))
+
 

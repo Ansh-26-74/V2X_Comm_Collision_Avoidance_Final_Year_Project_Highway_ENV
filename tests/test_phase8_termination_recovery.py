@@ -108,7 +108,15 @@ class TestPhase8TerminationRecovery(unittest.TestCase):
 
         # Step through all-red duration (1.0 second)
         self.signal.update(1.1)
-        # 3. Must transition to normal cycle starting at NS_RED_EW_GREEN
+        # 3. Must transition to SOUTH_GREEN (Only South GREEN, North/East/West RED)
+        self.assertEqual(self.signal.current_phase, CyclePhase.SOUTH_GREEN)
+        self.assertEqual(self.signal.get_signal("SOUTH"), SignalState.GREEN)
+        self.assertEqual(self.signal.get_signal("NORTH"), SignalState.RED)
+        self.assertEqual(self.signal.get_signal("EAST"), SignalState.RED)
+        self.assertEqual(self.signal.get_signal("WEST"), SignalState.RED)
+
+        # Step through SOUTH_GREEN (6.0 seconds) -> normal cycle starting at NS_RED_EW_GREEN
+        self.signal.update(6.1)
         self.assertEqual(self.signal.current_phase, CyclePhase.NS_RED_EW_GREEN)
         self.assertEqual(self.signal.get_signal("EAST"), SignalState.GREEN)
         self.assertEqual(self.signal.get_signal("WEST"), SignalState.GREEN)
@@ -309,7 +317,8 @@ class TestPhase8TerminationRecovery(unittest.TestCase):
 
         # Step through recovery to normal operation
         self.signal.update(3.1)  # yellow -> all-red
-        self.signal.update(1.1)  # all-red -> NS_RED_EW_GREEN
+        self.signal.update(1.1)  # all-red -> SOUTH_GREEN
+        self.signal.update(6.1)  # SOUTH_GREEN -> NS_RED_EW_GREEN
         self.assertEqual(self.signal.current_phase, CyclePhase.NS_RED_EW_GREEN)
 
         # Try sending another request from same completed AMB-01
@@ -450,8 +459,13 @@ class TestPhase8TerminationRecovery(unittest.TestCase):
         self.assertEqual(self.signal.current_phase, CyclePhase.RECOVERY_ALL_RED)
         self.assertEqual(self.signal.rsu_priority_status, "TERMINATING")
 
-        # Recovered to normal cycle: INACTIVE
+        # Recovered to SOUTH_GREEN: ACTIVE
         self.signal.update(1.1)
+        self.assertEqual(self.signal.current_phase, CyclePhase.SOUTH_GREEN)
+        self.assertEqual(self.signal.rsu_priority_status, "ACTIVE")
+
+        # Recovered to normal cycle: INACTIVE
+        self.signal.update(6.1)
         self.assertEqual(self.signal.current_phase, CyclePhase.NS_RED_EW_GREEN)
         self.assertEqual(self.signal.rsu_priority_status, "INACTIVE")
 

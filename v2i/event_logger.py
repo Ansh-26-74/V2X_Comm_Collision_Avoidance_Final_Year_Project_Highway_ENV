@@ -10,6 +10,7 @@ Provides:
 
 from dataclasses import dataclass
 from enum import Enum
+import math
 
 from v2i.smart_signal import CyclePhase
 
@@ -68,6 +69,13 @@ class EventLogger:
         self._last_ai_available: bool = False
         self._last_ai_risk: str = "INSUFFICIENT_DATA"
 
+        # Phase 14: V2P tracking states (Step 2, 3, 4B)
+        self._last_v2p_pedestrian_in_range: bool = False
+        self._last_v2p_crosswalk_state: str | None = None
+        self._last_v2p_risk_state: str | None = None
+        self._last_v2p_response_state: str | None = None
+        self._last_vehicle_v2p_states: dict[str, str] = {}
+
     def add_event(
         self,
         timestamp: float,
@@ -125,6 +133,11 @@ class EventLogger:
         self._last_amb_v2v_emergency_braking = False
         self._last_ai_available = False
         self._last_ai_risk = "INSUFFICIENT_DATA"
+        self._last_v2p_pedestrian_in_range = False
+        self._last_v2p_crosswalk_state = None
+        self._last_v2p_risk_state = None
+        self._last_v2p_response_state = None
+        self._last_vehicle_v2p_states.clear()
 
     def observe_system(
         self,
@@ -308,6 +321,100 @@ class EventLogger:
                         if self.add_event(sim_time, EventCategory.SAFETY, "AI_PREDICTED_SAFE", msg):
                             new_events.append(self.events[-1])
 
+        # 7. Phase 14: V2P Connected Pedestrian & Telemetry Events
+        if traffic_manager is not None:
+            ped = getattr(traffic_manager, "pedestrian", None)
+            amb = getattr(traffic_manager, "ambulance", None)
+
+            if ped is not None and getattr(ped, "active", False):
+                in_range = getattr(amb, "v2p_pedestrian_in_range", False) if amb else False
+
+                # 7a. Range detection transition
+                if in_range and not self._last_v2p_pedestrian_in_range:
+                    self._last_v2p_pedestrian_in_range = True
+                    msg = f"V2P wireless link established with pedestrian {ped.pedestrian_id} (VRU Device)"
+                    if self.add_event(sim_time, EventCategory.COMMUNICATION, "V2P_PEDESTRIAN_DETECTED", msg):
+                        new_events.append(self.events[-1])
+                elif not in_range and self._last_v2p_pedestrian_in_range:
+                    self._last_v2p_pedestrian_in_range = False
+
+                # 7b. Telemetry received transition (on initial reception or crosswalk state change)
+                latest_telemetry = getattr(amb, "latest_v2p_telemetry", None) if amb else None
+                if latest_telemetry is not None:
+                    cw_state = latest_telemetry.crosswalk_state
+                    if cw_state != self._last_v2p_crosswalk_state:
+                        self._last_v2p_crosswalk_state = cw_state
+                        msg = (
+                            f"V2P telemetry received from {latest_telemetry.sender_id} | "
+                            f"State: {cw_state}, Speed: {latest_telemetry.speed:.0f}px/s"
+                        )
+                        if self.add_event(sim_time, EventCategory.COMMUNICATION, "V2P_TELEMETRY_RECEIVED", msg):
+                            new_events.append(self.events[-1])
+
+                # 7c. Phase 14 Step 3: V2P Trajectory Prediction Risk State Transitions
+                v2p_pred = getattr(amb, "latest_v2p_prediction", getattr(traffic_manager, "latest_v2p_prediction", None))
+                if v2p_pred is not None and getattr(v2p_pred, "prediction_available", False):
+                    risk = getattr(v2p_pred, "risk_state", "PREDICTED_SAFE")
+                    if risk != self._last_v2p_risk_state:
+                        self._last_v2p_risk_state = risk
+                        if risk == "PREDICTED_CONFLICT":
+                            ttc_val = getattr(v2p_pred, "ttc", None)
+                            ttc_str = f" (TTC: {ttc_val:.2f}s)" if ttc_val is not None else ""
+                            msg = f"V2P CONFLICT: Predicted path intersects ambulance corridor{ttc_str} | Min dist: {v2p_pred.predicted_min_distance:.1f}px"
+                            if self.add_event(sim_time, EventCategory.SAFETY, "V2P_PREDICTED_CONFLICT", msg):
+                                new_events.append(self.events[-1])
+                        elif risk == "PREDICTED_WARNING":
+                            msg = f"V2P WARNING: Pedestrian approaching safety corridor | Min dist: {v2p_pred.predicted_min_distance:.1f}px"
+                            if self.add_event(sim_time, EventCategory.SAFETY, "V2P_PREDICTION_WARNING", msg):
+                                new_events.append(self.events[-1])
+                        elif risk == "PREDICTED_SAFE" and self._last_v2p_pedestrian_in_range:
+                            msg = f"V2P SAFE: Corridor clear ahead | Min dist: {v2p_pred.predicted_min_distance:.1f}px"
+                            if self.add_event(sim_time, EventCategory.SAFETY, "V2P_PREDICTION_SAFE", msg):
+                                new_events.append(self.events[-1])
+
+                # 7d. Phase 14 Step 4B: V2P Longitudinal Yielding / Response State Transitions (Multi-Vehicle)
+                all_v2p_vehs = []
+                if amb is not None:
+                    all_v2p_vehs.append(amb)
+                if traffic_manager is not None:
+                    for v in getattr(traffic_manager, "vehicles", []):
+                        if v is not amb:
+                            all_v2p_vehs.append(v)
+
+                ped_id = getattr(ped, "pedestrian_id", "P-01")
+
+                for veh in all_v2p_vehs:
+                    v_id = getattr(veh, "vehicle_id", "UNKNOWN")
+                    v_resp = getattr(veh, "v2p_response_state", None)
+                    if hasattr(v_resp, "value"):
+                        v_resp = v_resp.value
+                    elif v_resp is not None:
+                        v_resp = str(v_resp)
+
+                    last_st = self._last_vehicle_v2p_states.get(v_id)
+                    if v_resp is not None and v_resp != last_st:
+                        self._last_vehicle_v2p_states[v_id] = v_resp
+                        if veh is amb:
+                            self._last_v2p_response_state = v_resp
+
+                        spd = getattr(veh, "speed", 0.0)
+                        veh_pred = getattr(veh, "latest_v2p_prediction", None) or v2p_pred
+                        ttc_val = getattr(veh_pred, "ttc", None) if veh_pred else None
+                        ttc_str = f" (TTC: {ttc_val:.2f}s)" if ttc_val is not None and math.isfinite(ttc_val) else ""
+
+                        if v_resp == "V2P_PREPARE_YIELD":
+                            msg = f"V2P PREPARE YIELD: vehicle={v_id} pedestrian={ped_id}{ttc_str} | Speed: {spd:.0f}px/s"
+                            if self.add_event(sim_time, EventCategory.SAFETY, "V2P_PREPARE_YIELD", msg):
+                                new_events.append(self.events[-1])
+                        elif v_resp == "V2P_YIELD_STOP":
+                            msg = f"V2P YIELD STOP: vehicle={v_id} pedestrian={ped_id} | Safely stopped before North Crosswalk"
+                            if self.add_event(sim_time, EventCategory.SAFETY, "V2P_YIELD_STOP", msg):
+                                new_events.append(self.events[-1])
+                        elif v_resp == "V2P_RESUME":
+                            msg = f"V2P RESUME: vehicle={v_id} pedestrian={ped_id} | Pedestrian cleared conflict area"
+                            if self.add_event(sim_time, EventCategory.SAFETY, "V2P_RESUME", msg):
+                                new_events.append(self.events[-1])
+
         return new_events
 
     def _format_phase_event(self, phase: CyclePhase) -> tuple[str, EventCategory]:
@@ -322,6 +429,8 @@ class EventLogger:
             return "EMERGENCY PRIORITY TERMINATING (South Yellow)", EventCategory.SIGNAL
         elif phase == CyclePhase.RECOVERY_ALL_RED:
             return "POST-EMERGENCY ALL-RED CLEARANCE (1.0s buffer)", EventCategory.SAFETY
+        elif phase == CyclePhase.SOUTH_GREEN:
+            return "SOUTH GREEN — RECOVERY PRIORITY (Protected South Passage)", EventCategory.SIGNAL
         elif phase == CyclePhase.NS_RED_EW_GREEN:
             return "NORMAL OPERATION RESTORED (East/West GREEN)", EventCategory.SIGNAL
         elif phase == CyclePhase.NS_RED_EW_YELLOW:

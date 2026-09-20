@@ -277,7 +277,9 @@ class TestIntegratedV2X(unittest.TestCase):
         self.assertEqual(self.signal.current_phase, CyclePhase.EMERGENCY_TERMINATING)
         self.signal.update(3.0)
         self.assertEqual(self.signal.current_phase, CyclePhase.RECOVERY_ALL_RED)
-        self.signal.update(2.0)
+        self.signal.update(1.0)
+        self.assertEqual(self.signal.current_phase, CyclePhase.SOUTH_GREEN)
+        self.signal.update(6.0)
         self.assertEqual(self.signal.rsu_priority_status, "INACTIVE")
 
     def test_08_conflict_zone_maneuver_protection(self):

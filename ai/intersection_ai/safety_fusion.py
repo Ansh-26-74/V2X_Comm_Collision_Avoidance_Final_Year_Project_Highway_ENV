@@ -20,9 +20,9 @@ from ai.intersection_ai.predictor import AIPredictionResult
 @dataclass
 class IntersectionSafetyFusionResult:
     """Structured output from the deterministic safety fusion evaluation."""
-    fused_risk_state: str          # "SAFE", "ADVISORY_MONITORING", "ELEVATED_WARNING", "CRITICAL"
+    fused_risk_state: str          # "SAFE", "ADVISORY_MONITORING", "ELEVATED_WARNING", "WARNING", "CRITICAL"
     decision_reason: str           # Explicit rationale string
-    recommended_action: str        # "CONTINUE", "PREPARE_EVASION", "EVASIVE_MANEUVER", "EMERGENCY_BRAKE"
+    recommended_action: str        # "CONTINUE", "PREPARE_EVASION", "EVASIVE_MANEUVER", "EMERGENCY_BRAKE", "PREPARE_YIELD", "YIELD_STOP"
     ai_risk_state: str             # "INSUFFICIENT_DATA", "PREDICTED_SAFE", "PREDICTED_CONFLICT"
     ai_conflict: bool              # True if AI predicts corridor conflict
     ttc: float                     # Instantaneous kinematic TTC (s)
@@ -32,13 +32,16 @@ class IntersectionSafetyFusionResult:
     lateral_maneuver_allowed: bool # True if outside conflict zone and authorized
     target_lane_safe: bool         # True if adjacent lane has clearance ahead and behind
     timestamp: float               # Simulation timestamp (s)
+    primary_threat: str = "NONE"   # "C-01", "P-01", "NONE"
+    v2p_risk_state: str = "PREDICTED_SAFE" # "PREDICTED_SAFE", "PREDICTED_WARNING", "PREDICTED_CONFLICT"
+    v2p_decision: str = "MONITORING"       # "MONITORING", "PREPARE_YIELD", "YIELD_STOP", "RESUME"
 
 
 class IntersectionSafetyFusion:
     """Deterministic Safety Fusion Engine for the urban intersection scenario.
     
     Evaluates advisory AI trajectory forecasts alongside authoritative physical TTC,
-    bumper gaps, lane occupancy, and conflict-zone boundaries.
+    bumper gaps, lane occupancy, conflict-zone boundaries, and V2P VRU pedestrian conflicts.
     """
 
     def __init__(
@@ -72,6 +75,8 @@ class IntersectionSafetyFusion:
         target_lane_safe: bool,
         sim_time: float = 0.0,
         in_intersection: bool = False,
+        v2p_prediction: Any | None = None,
+        v2p_risk: str = "PREDICTED_SAFE",
     ) -> IntersectionSafetyFusionResult:
         """Deterministically fuse AI advisory prediction and physical TTC constraints.
 
@@ -153,9 +158,60 @@ class IntersectionSafetyFusion:
                 lateral_maneuver_allowed=lateral_maneuver_allowed,
                 target_lane_safe=target_lane_safe,
                 timestamp=sim_time,
+                primary_threat="C-01",
+                v2p_risk_state=v2p_risk,
+                v2p_decision="MONITORING",
             )
 
-        # ── Hierarchy Level 2: AI Predicted Conflict with TTC Evidence ────────
+        # ── Hierarchy Level 2: V2P Pedestrian Collision Risk ─────────────────
+        v2p_pred_conflict = (
+            v2p_risk == "PREDICTED_CONFLICT"
+            or (v2p_prediction is not None and getattr(v2p_prediction, "predicted_conflict", False))
+        )
+        v2p_pred_warning = (
+            v2p_risk == "PREDICTED_WARNING"
+            or (v2p_prediction is not None and getattr(v2p_prediction, "risk_state", "") == "PREDICTED_WARNING")
+        )
+
+        if v2p_pred_conflict:
+            return IntersectionSafetyFusionResult(
+                fused_risk_state="CRITICAL",
+                decision_reason="PEDESTRIAN_PREDICTED_CONFLICT",
+                recommended_action="YIELD_STOP",
+                ai_risk_state=ai_risk,
+                ai_conflict=ai_conflict,
+                ttc=ttc,
+                ttc_risk_state=ttc_risk,
+                predicted_min_distance=pred_min_dist,
+                deterministic_clearance=deterministic_clearance,
+                lateral_maneuver_allowed=lateral_maneuver_allowed,
+                target_lane_safe=target_lane_safe,
+                timestamp=sim_time,
+                primary_threat="P-01",
+                v2p_risk_state="PREDICTED_CONFLICT",
+                v2p_decision="YIELD_STOP",
+            )
+
+        if v2p_pred_warning:
+            return IntersectionSafetyFusionResult(
+                fused_risk_state="WARNING",
+                decision_reason="PEDESTRIAN_APPROACHING_CORRIDOR",
+                recommended_action="PREPARE_YIELD",
+                ai_risk_state=ai_risk,
+                ai_conflict=ai_conflict,
+                ttc=ttc,
+                ttc_risk_state=ttc_risk,
+                predicted_min_distance=pred_min_dist,
+                deterministic_clearance=deterministic_clearance,
+                lateral_maneuver_allowed=lateral_maneuver_allowed,
+                target_lane_safe=target_lane_safe,
+                timestamp=sim_time,
+                primary_threat="P-01",
+                v2p_risk_state="PREDICTED_WARNING",
+                v2p_decision="PREPARE_YIELD",
+            )
+
+        # ── Hierarchy Level 3: AI Predicted Conflict with TTC Evidence ────────
         if ai_available and ai_conflict:
             # Case 2A: AI predicts conflict AND physical TTC shows elevated risk (WARNING: 2.0s - 4.0s)
             if ttc_risk == "WARNING" or ttc <= self.warning_ttc_threshold:
@@ -182,9 +238,12 @@ class IntersectionSafetyFusion:
                 lateral_maneuver_allowed=lateral_maneuver_allowed,
                 target_lane_safe=target_lane_safe,
                 timestamp=sim_time,
+                primary_threat="C-01",
+                v2p_risk_state=v2p_risk,
+                v2p_decision="MONITORING",
             )
 
-        # ── Hierarchy Level 3: AI Unavailable / Error Fallback ────────────────
+        # ── Hierarchy Level 4: AI Unavailable / Error Fallback ────────────────
         if not ai_available or "ERROR" in getattr(ai_prediction, "status_message", ""):
             # Rule 5: Completely fall back to existing deterministic TTC behavior
             reason = "AI_UNAVAILABLE_DETERMINISTIC_FALLBACK"
@@ -204,9 +263,12 @@ class IntersectionSafetyFusion:
                 lateral_maneuver_allowed=lateral_maneuver_allowed,
                 target_lane_safe=target_lane_safe,
                 timestamp=sim_time,
+                primary_threat="NONE",
+                v2p_risk_state=v2p_risk,
+                v2p_decision="MONITORING",
             )
 
-        # ── Hierarchy Level 4: Clear Roadway / All Systems Safe ───────────────
+        # ── Hierarchy Level 5: Clear Roadway / All Systems Safe ───────────────
         return IntersectionSafetyFusionResult(
             fused_risk_state="SAFE",
             decision_reason="SAFE",
@@ -220,4 +282,7 @@ class IntersectionSafetyFusion:
             lateral_maneuver_allowed=lateral_maneuver_allowed,
             target_lane_safe=target_lane_safe,
             timestamp=sim_time,
+            primary_threat="NONE",
+            v2p_risk_state=v2p_risk,
+            v2p_decision="MONITORING",
         )

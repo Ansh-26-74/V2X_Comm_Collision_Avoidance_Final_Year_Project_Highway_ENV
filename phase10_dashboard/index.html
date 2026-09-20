@@ -20,13 +20,13 @@
           </div>
           <div class="title-meta">
             <div class="project-tagline">
-              <span class="badge badge-accent">DUAL-LAYER V2X</span>
+              <span class="badge badge-accent">TRIPLE-LAYER V2X (V2V + V2I + V2P)</span>
               <span class="badge badge-ai">ADVISORY AI (PYTORCH MLP)</span>
               <span class="badge badge-outline">Controlled Simulation Benchmark</span>
               <span class="badge badge-subtle" id="dataSourceBadge">Source: benchmark_results.json</span>
             </div>
             <h1 class="main-title">AI-BASED COLLISION AVOIDANCE SYSTEM USING V2X COMMUNICATION</h1>
-            <h2 class="sub-title">Dual-Layer V2I Infrastructure Preemption + Peer V2V Advisory AI Trajectory Prediction &amp; Safety Fusion</h2>
+            <h2 class="sub-title">Triple-Layer V2X: Infrastructure Preemption (V2I) + Peer Advisory AI (V2V) + Pedestrian Collision Avoidance (V2P) &amp; Safety Fusion</h2>
           </div>
         </div>
 
@@ -43,7 +43,7 @@
             </div>
             <div class="stat-chip">
               <span class="chip-label">Test Suite</span>
-              <span class="chip-val chip-highlight">226 / 226 Passing</span>
+              <span class="chip-val chip-highlight">299 / 299 Passing</span>
             </div>
           </div>
 
@@ -69,13 +69,14 @@
       <nav class="sub-nav-strip" aria-label="Dashboard Sections">
         <div class="nav-links">
           <a href="#section-executive" class="nav-link active"><span class="nav-num">01</span> Executive KPIs</a>
-          <a href="#section-architecture" class="nav-link"><span class="nav-num">02</span> Dual-Layer Architecture</a>
+          <a href="#section-architecture" class="nav-link"><span class="nav-num">02</span> Triple-Layer Architecture</a>
           <a href="#section-v2v-telemetry" class="nav-link"><span class="nav-num">03</span> V2V Peer Telemetry</a>
           <a href="#section-ai-trajectory" class="nav-link"><span class="nav-num">04</span> AI Trajectory Model</a>
           <a href="#section-ai-vs-ttc" class="nav-link"><span class="nav-num">05</span> AI vs. TTC Comparison</a>
           <a href="#section-safety-fusion" class="nav-link"><span class="nav-num">06</span> Safety Fusion &amp; Fallbacks</a>
-          <a href="#section-v2i-benchmarks" class="nav-link"><span class="nav-num">07</span> V2I Infrastructure Benchmark</a>
-          <a href="#section-trials-table" class="nav-link"><span class="nav-num">08</span> Paired Dataset</a>
+          <a href="#section-v2p-safety" class="nav-link"><span class="nav-num">07</span> V2P Pedestrian Safety</a>
+          <a href="#section-v2i-benchmarks" class="nav-link"><span class="nav-num">08</span> V2I Infrastructure Benchmark</a>
+          <a href="#section-trials-table" class="nav-link"><span class="nav-num">09</span> Paired Dataset</a>
         </div>
       </nav>
     </header>
@@ -203,22 +204,92 @@
             <div class="exec-tag">Physical Invariance Check</div>
           </div>
         </div>
+
+        <!-- V2P Implementation Metrics Strip (Verified Parameters) -->
+        <div class="v2p-summary-strip">
+          <div class="v2p-strip-header">
+            <span class="v2p-strip-badge">V2P IMPLEMENTATION METRICS</span>
+            <span class="v2p-strip-desc">Verified operational parameters for vulnerable road user (VRU) pedestrian collision avoidance</span>
+          </div>
+          <div class="v2p-strip-chips">
+            <div class="v2p-chip">
+              <span class="v2p-chip-title">V2P RANGE</span>
+              <span class="v2p-chip-data text-cyan">160 <span class="chip-unit">px</span></span>
+              <span class="v2p-chip-sub">~55 m simulated DSRC</span>
+            </div>
+            <div class="v2p-chip">
+              <span class="v2p-chip-title">V2P FREQUENCY</span>
+              <span class="v2p-chip-data text-cyan">10 <span class="chip-unit">Hz</span></span>
+              <span class="v2p-chip-sub">100 ms PSM period</span>
+            </div>
+            <div class="v2p-chip">
+              <span class="v2p-chip-title">V2P LATENCY</span>
+              <span class="v2p-chip-data text-amber">15 <span class="chip-unit">ms</span></span>
+              <span class="v2p-chip-sub">Simulated link delay</span>
+            </div>
+            <div class="v2p-chip">
+              <span class="v2p-chip-title">AI HORIZON</span>
+              <span class="v2p-chip-data text-purple">1.50 <span class="chip-unit">s</span></span>
+              <span class="v2p-chip-sub">Temporal projection</span>
+            </div>
+            <div class="v2p-chip">
+              <span class="v2p-chip-title">WAYPOINTS</span>
+              <span class="v2p-chip-data text-purple">6 <span class="chip-unit">pts</span></span>
+              <span class="v2p-chip-sub">0.25 s intervals</span>
+            </div>
+          </div>
+        </div>
       </section>
 
       <!-- =====================================================================
-           SECTION 2: DUAL-LAYER V2X SYSTEM ARCHITECTURE
+           SECTION 2: TRIPLE-LAYER V2X SYSTEM ARCHITECTURE
            ===================================================================== -->
       <section class="section-container" id="section-architecture">
         <div class="section-header">
           <div class="section-title-wrap">
             <span class="section-index">SECTION 02</span>
-            <h2 class="section-title">Dual-Layer V2X System Architecture</h2>
-            <p class="section-desc">Coordinated integration of infrastructure preemption, peer telemetry, advisory AI, and deterministic actuation</p>
+            <h2 class="section-title">Triple-Layer V2X System Architecture</h2>
+            <p class="section-desc">Coordinated integration of infrastructure preemption (V2I), peer telemetry (V2V), pedestrian safety (V2P), advisory AI, and deterministic actuation</p>
           </div>
           <span class="badge badge-outline">System Topology</span>
         </div>
 
         <div class="panel-card arch-card">
+          <!-- Triple-Layer V2X Overview Tree Diagram -->
+          <div class="arch-taxonomy-tree">
+            <div class="tax-root-badge">V2X (VEHICLE-TO-EVERYTHING)</div>
+            <div class="tax-tree-lines">
+              <div class="tax-branch-stem"></div>
+              <div class="tax-branch-fork"></div>
+            </div>
+            <div class="tax-cards-row">
+              <div class="tax-card tax-v2v">
+                <div class="tax-card-head">
+                  <span class="tax-pill pill-purple">V2V</span>
+                  <strong>Vehicle-to-Vehicle</strong>
+                </div>
+                <div class="tax-pair">Vehicle ↔ Vehicle</div>
+                <div class="tax-desc">Peer telemetry (10 Hz) &amp; lateral evasive lane change</div>
+              </div>
+              <div class="tax-card tax-v2i">
+                <div class="tax-card-head">
+                  <span class="tax-pill pill-cyan">V2I</span>
+                  <strong>Vehicle-to-Infrastructure</strong>
+                </div>
+                <div class="tax-pair">RSU ↔ Vehicle</div>
+                <div class="tax-desc">Emergency preemption request &amp; South green wave</div>
+              </div>
+              <div class="tax-card tax-v2p">
+                <div class="tax-card-head">
+                  <span class="tax-pill pill-amber">V2P</span>
+                  <strong>Vehicle-to-Pedestrian</strong>
+                </div>
+                <div class="tax-pair">Pedestrian ↔ Vehicle</div>
+                <div class="tax-desc">VRU telemetry broadcast (10 Hz, 160 px) &amp; longitudinal yielding</div>
+              </div>
+            </div>
+          </div>
+
           <!-- Visual Architecture Diagram Flow -->
           <div class="arch-flow-diagram">
             <!-- Top: Smart Intersection & RSU -->
@@ -269,10 +340,38 @@
               </div>
             </div>
 
+            <!-- Layer 3: Vulnerable Road User Safety (V2P) -->
+            <div class="arch-layer-box layer-pedestrians">
+              <div class="layer-header">
+                <span class="layer-badge">LAYER 3: VULNERABLE ROAD USER SAFETY (V2P)</span>
+                <span class="layer-title">Direct Pedestrian-to-Vehicle Wireless Channel (P-01 ↔ Approaching Vehicles)</span>
+              </div>
+              <div class="layer-vehicles-row">
+                <div class="arch-node node-ped">
+                  <span class="node-icon">🚶</span>
+                  <div class="node-info">
+                    <strong>P-01 (Pedestrian VRU)</strong>
+                    <span>Crosswalk crossing emitting state: (x, y, vx, vy, speed, heading, crosswalk_state)</span>
+                  </div>
+                </div>
+                <div class="arch-v2p-link">
+                  <span class="v2p-link-badge">10 Hz Telemetry (Range 160px, Latency 15ms)</span>
+                  <div class="v2p-wave"></div>
+                </div>
+                <div class="arch-node node-amb">
+                  <span class="node-icon">🛡️</span>
+                  <div class="node-info">
+                    <strong>Approaching Vehicles (AMB-01, C-02, C-03)</strong>
+                    <span>Independent collision corridor risk evaluation &amp; longitudinal yield state machine</span>
+                  </div>
+                </div>
+              </div>
+            </div>
+
             <!-- Bottom: AI Trajectory Prediction, Safety Fusion, and Actuation -->
             <div class="arch-layer-box layer-safety">
               <div class="layer-header">
-                <span class="layer-badge">LAYER 3: ADVISORY AI PREDICTION &amp; SAFETY FUSION</span>
+                <span class="layer-badge">LAYER 4: ADVISORY AI PREDICTION &amp; SAFETY FUSION</span>
                 <span class="layer-title">On-Board Decision Intelligence &amp; Authoritative Physical Actuation</span>
               </div>
               <div class="arch-safety-grid">
@@ -290,7 +389,7 @@
                     <span class="subnode-icon">📐</span>
                     <strong>Geometric Conflict Gate</strong>
                   </div>
-                  <p>Analyzes projected waypoints against ambulance forward safety corridor (75px bumper buffer threshold).</p>
+                  <p>Analyzes projected waypoints against vehicle forward safety corridors (75px vehicle buffer / crosswalk box).</p>
                   <span class="subnode-tag tag-analysis">Role: Corridor Analysis</span>
                 </div>
 
@@ -299,7 +398,7 @@
                     <span class="subnode-icon">⚖️</span>
                     <strong>Deterministic Safety Fusion</strong>
                   </div>
-                  <p>Fuses advisory AI conflict alert with authoritative kinematic TTC (< 2.0s). Assesses target lane clearance.</p>
+                  <p>Fuses advisory AI alerts with authoritative kinematic TTC (< 2.0s) and vehicle-specific corridor clearance checks.</p>
                   <span class="subnode-tag tag-fusion">Role: Decision Arbitrator</span>
                 </div>
 
@@ -308,7 +407,7 @@
                     <span class="subnode-icon">🔄</span>
                     <strong>Authoritative Actuation</strong>
                   </div>
-                  <p>Executes safe lateral evasive maneuver to Lane 2 (x=628.0) if clear, or controlled emergency braking if blocked.</p>
+                  <p>Executes lateral evasion to Lane 2 for lead vehicles (V2V), or longitudinal braking/yielding for pedestrians (V2P).</p>
                   <span class="subnode-tag tag-authoritative">Role: Authoritative Safety</span>
                 </div>
               </div>
@@ -326,8 +425,12 @@
               <span>Micro-level vehicle awareness delivering real-time kinematics beyond line-of-sight sensors.</span>
             </div>
             <div class="dist-card">
-              <strong class="text-amber">Advisory AI</strong>
-              <span>Short-horizon neural network forecasting of lead peer trajectory; advisory and non-controlling.</span>
+              <strong class="text-amber">V2P Pedestrian Safety</strong>
+              <span>Micro-level VRU awareness delivering 10 Hz pedestrian kinematics across crosswalk corridors for vehicle-specific longitudinal yielding.</span>
+            </div>
+            <div class="dist-card">
+              <strong class="text-purple">Advisory AI</strong>
+              <span>Short-horizon neural network forecasting of peer and VRU trajectories; advisory and non-controlling.</span>
             </div>
             <div class="dist-card">
               <strong class="text-green">Kinematic TTC</strong>
@@ -793,6 +896,53 @@
           <span class="badge badge-outline">Fail-Safe Engineering</span>
         </div>
 
+        <!-- Multi-Source Inputs Arbitration Strip -->
+        <div class="fusion-inputs-overview">
+          <div class="fusion-inputs-row">
+            <div class="f-in-chip f-in-v2i">
+              <span class="f-in-badge pill-cyan">V2I</span>
+              <strong>Infrastructure</strong>
+              <small>Signal Preemption</small>
+            </div>
+            <span class="f-op">+</span>
+            <div class="f-in-chip f-in-v2v">
+              <span class="f-in-badge pill-purple">V2V</span>
+              <strong>Peer Telemetry</strong>
+              <small>Lead Vehicle Kinematics</small>
+            </div>
+            <span class="f-op">+</span>
+            <div class="f-in-chip f-in-v2p">
+              <span class="f-in-badge pill-amber">V2P</span>
+              <strong>VRU Telemetry</strong>
+              <small>Pedestrian Coordinates</small>
+            </div>
+            <span class="f-op">+</span>
+            <div class="f-in-chip f-in-ai">
+              <span class="f-in-badge pill-purple">AI PREDICTION</span>
+              <strong>Trajectory Predictor</strong>
+              <small>6 Waypoints (1.50s)</small>
+            </div>
+            <span class="f-op">+</span>
+            <div class="f-in-chip f-in-ttc">
+              <span class="f-in-badge pill-green">TTC</span>
+              <strong>Kinematics</strong>
+              <small>Closing Gap &amp; Velocity</small>
+            </div>
+            <span class="f-arrow">➔</span>
+            <div class="f-in-chip f-in-engine">
+              <span class="f-in-badge pill-cyan">ARBITRATION</span>
+              <strong>SAFETY FUSION</strong>
+              <small>Deterministic Corridor Mutex</small>
+            </div>
+            <span class="f-arrow">➔</span>
+            <div class="f-action-card">
+              <div class="f-act-item"><span class="pill-purple">V2V</span> Lateral Evasive Shift (Lane 2)</div>
+              <div class="f-act-item"><span class="pill-amber">V2P</span> Longitudinal Braking / Yielding</div>
+              <div class="f-act-item"><span class="pill-cyan">V2I</span> Priority Green-Wave Corridor</div>
+            </div>
+          </div>
+        </div>
+
         <div class="grid-2col">
           <!-- Interactive Decision Tree Panel -->
           <div class="panel-card">
@@ -807,7 +957,7 @@
             <div class="decision-tree-container">
               <!-- Root -->
               <div class="dt-node dt-root">
-                <strong>V2V Telemetry Ingested</strong>
+                <strong>V2V &amp; V2P Telemetry Ingested</strong>
                 <span>Evaluate Advisory AI Trajectory Prediction</span>
               </div>
 
@@ -824,8 +974,8 @@
                 <div class="dt-branch">
                   <span class="branch-pill pill-warn">AI: CONFLICT</span>
                   <div class="dt-node dt-decision">
-                    <strong>Evaluate Physical TTC</strong>
-                    <span>Range-rate collision urgency</span>
+                    <strong>Evaluate Physical TTC / Corridor</strong>
+                    <span>Range-rate &amp; spatial conflict urgency</span>
                   </div>
 
                   <!-- Level 2: TTC Branch -->
@@ -833,32 +983,32 @@
                     <div class="dt-subbranch">
                       <span class="branch-pill pill-warn">TTC: 2–4s (WARN)</span>
                       <div class="dt-node dt-action dt-prepare">
-                        <strong>Prepare Evasion</strong>
-                        <span>Scan target lane clearance</span>
+                        <strong>Prepare Evasion / Yield</strong>
+                        <span>Scan target lane &amp; prepare braking</span>
                       </div>
                     </div>
 
                     <div class="dt-subbranch">
                       <span class="branch-pill pill-crit">TTC &lt; 2s (CRIT)</span>
                       <div class="dt-node dt-decision">
-                        <strong>Check Adjacent Lane</strong>
-                        <span>Lane 2 (x=628) clearance</span>
+                        <strong>Check Conflict Domain</strong>
+                        <span>Vehicle (V2V) vs. Pedestrian (V2P)</span>
                       </div>
 
-                      <!-- Level 3: Lane Clearance Branch -->
+                      <!-- Level 3: Actuation Branch -->
                       <div class="dt-leaf-row">
                         <div class="dt-leaf">
-                          <span class="branch-pill pill-safe">Lane CLEAR</span>
+                          <span class="branch-pill pill-safe">V2V: Lane CLEAR</span>
                           <div class="dt-node dt-action dt-evade">
                             <strong>Evasive Maneuver</strong>
                             <span>Shift to Lane 2 (x=628)</span>
                           </div>
                         </div>
                         <div class="dt-leaf">
-                          <span class="branch-pill pill-crit">Lane BLOCKED</span>
+                          <span class="branch-pill pill-crit">V2P / Blocked</span>
                           <div class="dt-node dt-action dt-brake">
-                            <strong>Emergency Braking</strong>
-                            <span>Controlled stop in lane</span>
+                            <strong>Emergency Yield / Brake</strong>
+                            <span>Controlled longitudinal stop</span>
                           </div>
                         </div>
                       </div>
@@ -868,7 +1018,7 @@
               </div>
             </div>
             <div class="decision-footer">
-              <span><strong>Principle:</strong> AI alerts prime the system early, but physical actuators only trigger on verified kinematic TTC and spatial clearance.</span>
+              <span><strong>Principle:</strong> AI alerts prime the system early, but physical actuators only trigger on verified kinematic TTC and spatial clearance. V2V executes lateral evasive maneuvers; V2P executes longitudinal braking/yielding; V2I coordinates infrastructure signal preemption.</span>
             </div>
           </div>
 
@@ -879,7 +1029,7 @@
                 <h3 class="panel-title">Safety Under Communication &amp; Maneuver Failure</h3>
                 <p class="panel-subtitle">Demonstrates that collision avoidance does not depend on AI alone</p>
               </div>
-              <span class="badge badge-green">5 Robust Scenarios</span>
+              <span class="badge badge-green">6 Robust Scenarios</span>
             </div>
 
             <div class="scenarios-matrix">
@@ -927,18 +1077,516 @@
                   <p>V2I preemption protects corridor. Lateral lane changes are locked inside intersection box to eliminate side collisions.</p>
                 </div>
               </div>
+
+              <!-- Scenario F -->
+              <div class="scenario-item">
+                <div class="sc-badge badge-amber">SCENARIO F</div>
+                <div class="sc-body">
+                  <strong>Pedestrian Crosswalk Conflict (V2P Active)</strong>
+                  <p>P-01 crosswalk telemetry received &rarr; vehicle-specific corridor collision predicted &rarr; Safety Fusion commands longitudinal in-lane braking/yielding (v=0). Resumes as soon as own corridor clears.</p>
+                </div>
+              </div>
             </div>
           </div>
         </div>
       </section>
 
       <!-- =====================================================================
-           SECTION 7: V2I INFRASTRUCTURE BENCHMARK ANALYSIS (PRESERVED PHASE 10)
+           SECTION 7: VEHICLE-TO-PEDESTRIAN (V2P) COLLISION AVOIDANCE
+           ===================================================================== -->
+      <section class="section-container" id="section-v2p-safety">
+        <div class="section-header">
+          <div class="section-title-wrap">
+            <span class="section-index">SECTION 07</span>
+            <h2 class="section-title">Vehicle-to-Pedestrian (V2P) Collision Avoidance</h2>
+            <p class="section-desc">Micro-level VRU telemetry, Bézier trajectory prediction, vehicle-specific risk evaluation, and longitudinal yielding</p>
+          </div>
+          <span class="badge badge-amber">Simulated C-V2X / DSRC Direct Link</span>
+        </div>
+
+        <!-- Row 1: Telemetry & Trajectory Prediction -->
+        <div class="grid-2col">
+          <!-- Card 1: V2P Telemetry -->
+          <div class="panel-card">
+            <div class="panel-header">
+              <div>
+                <h3 class="panel-title">V2P Telemetry</h3>
+                <p class="panel-subtitle">Direct peer-to-peer pedestrian broadcast (Simulated C-V2X / DSRC / PC5)</p>
+              </div>
+              <span class="badge badge-cyan">PSM Stream (10 Hz)</span>
+            </div>
+
+            <!-- Parameters Grid -->
+            <div class="v2p-params-grid">
+              <div class="v2p-param-item">
+                <span class="v2p-param-label">Sender</span>
+                <span class="v2p-param-val text-cyan">P-01</span>
+                <span class="v2p-param-sub">Simulated Pedestrian VRU</span>
+              </div>
+              <div class="v2p-param-item">
+                <span class="v2p-param-label">Receiver</span>
+                <span class="v2p-param-val text-purple">Nearby Vehicles</span>
+                <span class="v2p-param-sub">Direct wireless broadcast</span>
+              </div>
+              <div class="v2p-param-item">
+                <span class="v2p-param-label">User Type</span>
+                <span class="v2p-param-val text-green">PEDESTRIAN</span>
+                <span class="v2p-param-sub">VRU Safety Profile</span>
+              </div>
+              <div class="v2p-param-item">
+                <span class="v2p-param-label">Range</span>
+                <span class="v2p-param-val text-cyan">160 px</span>
+                <span class="v2p-param-sub">~55 m simulated DSRC</span>
+              </div>
+              <div class="v2p-param-item">
+                <span class="v2p-param-label">Frequency</span>
+                <span class="v2p-param-val text-cyan">10 Hz</span>
+                <span class="v2p-param-sub">100 ms packet period</span>
+              </div>
+              <div class="v2p-param-item">
+                <span class="v2p-param-label">Latency</span>
+                <span class="v2p-param-val text-amber">15 ms</span>
+                <span class="v2p-param-sub">Simulated link delay</span>
+              </div>
+            </div>
+
+            <!-- Telemetry Fields List -->
+            <div class="v2p-fields-container">
+              <span class="v2p-fields-title">Broadcast Telemetry Schema (8 Fields):</span>
+              <div class="v2p-fields-chips">
+                <span class="v2p-f-chip"><code>x</code> (px)</span>
+                <span class="v2p-f-chip"><code>y</code> (px)</span>
+                <span class="v2p-f-chip"><code>vx</code> (px/s)</span>
+                <span class="v2p-f-chip"><code>vy</code> (px/s)</span>
+                <span class="v2p-f-chip"><code>speed</code> (px/s)</span>
+                <span class="v2p-f-chip"><code>heading</code> (rad)</span>
+                <span class="v2p-f-chip"><code>crosswalk_state</code></span>
+                <span class="v2p-f-chip"><code>timestamp</code> (s)</span>
+              </div>
+            </div>
+
+            <div class="v2p-callout-box">
+              <span class="v2p-callout-icon">📡</span>
+              <p class="v2p-callout-text">
+                <strong>Local Collision-Risk Evaluation:</strong> P-01 broadcasts pedestrian telemetry to nearby vehicles for local collision-risk evaluation. Direct simulated wireless communication enables vehicles to detect vulnerable road users even when obscured by line-of-sight obstacles.
+              </p>
+            </div>
+          </div>
+
+          <!-- Card 2: Pedestrian Trajectory Prediction -->
+          <div class="panel-card">
+            <div class="panel-header">
+              <div>
+                <h3 class="panel-title">Pedestrian Trajectory Prediction</h3>
+                <p class="panel-subtitle">Short-horizon temporal projection along crosswalk path</p>
+              </div>
+              <span class="badge badge-purple">1.50 s AI Horizon</span>
+            </div>
+
+            <div class="v2p-pred-meta-row">
+              <div class="pred-meta-pill">
+                <strong>6</strong> Future Waypoints
+              </div>
+              <div class="pred-meta-pill">
+                <strong>0.25 s</strong> Spacing Intervals
+              </div>
+              <div class="pred-meta-pill">
+                <strong>1.50 s</strong> Prediction Horizon
+              </div>
+            </div>
+
+            <!-- Temporal Horizon Waypoints Flow -->
+            <div class="v2p-waypoints-flow">
+              <div class="wp-step wp-curr">
+                <span class="wp-badge">Current</span>
+                <span class="wp-time">t = 0.00s</span>
+              </div>
+              <span class="wp-flow-arrow">&darr;</span>
+              <div class="wp-step">
+                <span class="wp-badge">+0.25 s</span>
+                <span class="wp-time">Step 1</span>
+              </div>
+              <span class="wp-flow-arrow">&darr;</span>
+              <div class="wp-step">
+                <span class="wp-badge">+0.50 s</span>
+                <span class="wp-time">Step 2</span>
+              </div>
+              <span class="wp-flow-arrow">&darr;</span>
+              <div class="wp-step">
+                <span class="wp-badge">+0.75 s</span>
+                <span class="wp-time">Step 3</span>
+              </div>
+              <span class="wp-flow-arrow">&darr;</span>
+              <div class="wp-step">
+                <span class="wp-badge">+1.00 s</span>
+                <span class="wp-time">Step 4</span>
+              </div>
+              <span class="wp-flow-arrow">&darr;</span>
+              <div class="wp-step">
+                <span class="wp-badge">+1.25 s</span>
+                <span class="wp-time">Step 5</span>
+              </div>
+              <span class="wp-flow-arrow">&darr;</span>
+              <div class="wp-step wp-final-step">
+                <span class="wp-badge">+1.50 s</span>
+                <span class="wp-time">Step 6 [Horizon]</span>
+              </div>
+            </div>
+
+            <!-- Complete Pipeline Diagram -->
+            <div class="v2p-pipeline-card">
+              <span class="pipeline-heading">End-to-End Decision Architecture:</span>
+              <div class="v2p-arch-chain">
+                <span class="chain-box">V2P Telemetry</span>
+                <span class="chain-arrow">&rarr;</span>
+                <span class="chain-box chain-ai">Trajectory Prediction</span>
+                <span class="chain-arrow">&rarr;</span>
+                <span class="chain-box">Conflict Analysis</span>
+                <span class="chain-arrow">&rarr;</span>
+                <span class="chain-box chain-physics">TTC / Deterministic Safety</span>
+                <span class="chain-arrow">&rarr;</span>
+                <span class="chain-box chain-fusion">Safety Fusion</span>
+                <span class="chain-arrow">&rarr;</span>
+                <span class="chain-box chain-action">Vehicle Action</span>
+              </div>
+            </div>
+
+            <p class="v2p-note-prose">
+              The pedestrian predictor estimates future positions and evaluates whether the predicted trajectory enters a vehicle's safety corridor. AI prediction is strictly advisory; authoritative yielding is governed by deterministic spatial corridor overlap and physical TTC.
+            </p>
+          </div>
+        </div>
+
+        <!-- Row 2: Vehicle-Specific Risk & State Machine -->
+        <div class="grid-2col" style="margin-top: 20px;">
+          <!-- Card 3: Vehicle-Specific V2P Risk -->
+          <div class="panel-card">
+            <div class="panel-header">
+              <div>
+                <h3 class="panel-title">Vehicle-Specific V2P Risk</h3>
+                <p class="panel-subtitle">Independent corridor safety evaluation per vehicle</p>
+              </div>
+              <span class="badge badge-green">Independent Evaluation</span>
+            </div>
+
+            <!-- Visual Relationship Diagram -->
+            <div class="v2p-independence-diagram">
+              <div class="v2p-source-ped">
+                <span class="ped-avatar">🚶</span>
+                <div class="ped-meta">
+                  <strong>P-01 (Pedestrian VRU)</strong>
+                  <span>Crossing East &rarr; West across Southbound lanes</span>
+                </div>
+              </div>
+
+              <div class="v2p-fan-lines">
+                <div class="fan-line"></div>
+                <div class="fan-line"></div>
+                <div class="fan-line"></div>
+              </div>
+
+              <div class="v2p-veh-cards-grid">
+                <!-- Vehicle 1: AMB-01 -->
+                <div class="v2p-veh-card vcard-conflict">
+                  <div class="vcard-header">
+                    <span class="vcard-icon">🚑</span>
+                    <strong>AMB-01</strong>
+                  </div>
+                  <span class="vcard-lane">Lane 2 (x = 315)</span>
+                  <div class="vcard-status status-conflict">CONFLICT</div>
+                  <div class="vcard-arrow">&darr;</div>
+                  <div class="vcard-action action-yield">YIELD STOP</div>
+                  <p class="vcard-desc">P-01 enters AMB-01 collision corridor; ambulance halts until corridor clears.</p>
+                </div>
+
+                <!-- Vehicle 2: C-02 -->
+                <div class="v2p-veh-card vcard-warn">
+                  <div class="vcard-header">
+                    <span class="vcard-icon">🚗</span>
+                    <strong>C-02</strong>
+                  </div>
+                  <span class="vcard-lane">Lane 1 (x = 145)</span>
+                  <div class="vcard-status status-warn">WARNING</div>
+                  <div class="vcard-arrow">&darr;</div>
+                  <div class="vcard-action action-slow">SLOW / YIELD</div>
+                  <p class="vcard-desc">Approaching vehicle detects upcoming corridor entry; independently decelerates.</p>
+                </div>
+
+                <!-- Vehicle 3: C-03 -->
+                <div class="v2p-veh-card vcard-safe">
+                  <div class="vcard-header">
+                    <span class="vcard-icon">🚙</span>
+                    <strong>C-03</strong>
+                  </div>
+                  <span class="vcard-lane">Westbound / Clear</span>
+                  <div class="vcard-status status-safe">SAFE</div>
+                  <div class="vcard-arrow">&darr;</div>
+                  <div class="vcard-action action-continue">CONTINUE</div>
+                  <p class="vcard-desc">No predicted collision with P-01; continues normal cruising uninterrupted.</p>
+                </div>
+              </div>
+            </div>
+
+            <div class="v2p-callout-box" style="margin-top: 14px;">
+              <span class="v2p-callout-icon">💡</span>
+              <p class="v2p-callout-text">
+                <strong>Corridor Independence Principle:</strong> V2P risk is evaluated independently for each vehicle according to its own predicted trajectory and collision corridor. AMB-01 can enter V2P_YIELD_STOP, C-02 can independently slow/yield, and C-03 can continue normally when its trajectory is safe. Pedestrian warnings do <em>not</em> globally brake all vehicles.
+              </p>
+            </div>
+          </div>
+
+          <!-- Card 4: V2P Safety State Machine -->
+          <div class="panel-card">
+            <div class="panel-header">
+              <div>
+                <h3 class="panel-title">V2P Safety State Machine</h3>
+                <p class="panel-subtitle">Longitudinal yield control and independent corridor recovery</p>
+              </div>
+              <span class="badge badge-accent">4 Operational States</span>
+            </div>
+
+            <!-- State Machine Step Flow -->
+            <div class="v2p-sm-flow">
+              <div class="sm-state sm-monitoring">
+                <div class="sm-state-head">
+                  <span class="sm-dot"></span>
+                  <strong>V2P_MONITORING</strong>
+                </div>
+                <p>Continuous 10 Hz telemetry tracking. Vehicle follows nominal cruising speed while scanning for VRU entry.</p>
+              </div>
+              <div class="sm-arrow">&darr;</div>
+              <div class="sm-state sm-prepare">
+                <div class="sm-state-head">
+                  <span class="sm-dot"></span>
+                  <strong>V2P_PREPARE_YIELD</strong>
+                </div>
+                <p>Predicted waypoint breaches forward safety corridor. Vehicle initiates progressive deceleration.</p>
+              </div>
+              <div class="sm-arrow">&darr;</div>
+              <div class="sm-state sm-yield">
+                <div class="sm-state-head">
+                  <span class="sm-dot"></span>
+                  <strong>V2P_YIELD_STOP</strong>
+                </div>
+                <p>Pedestrian occupies vehicle's collision box. Vehicle commands complete physical yield stop (v = 0 px/s).</p>
+              </div>
+              <div class="sm-arrow">&darr;</div>
+              <div class="sm-state sm-resume">
+                <div class="sm-state-head">
+                  <span class="sm-dot"></span>
+                  <strong>V2P_RESUME</strong>
+                </div>
+                <p>Own collision corridor clear. Vehicle initiates smooth longitudinal acceleration back toward target cruise speed.</p>
+              </div>
+              <div class="sm-arrow">&darr; (Loop Back)</div>
+              <div class="sm-state sm-monitoring-return">
+                <span class="sm-return-tag">&circlearrowleft; Return to <strong>V2P_MONITORING</strong></span>
+              </div>
+            </div>
+
+            <!-- Recovery Behavior Callout -->
+            <div class="v2p-recovery-callout">
+              <span class="rec-icon">🛡️</span>
+              <div class="rec-content">
+                <strong>Corridor-Specific Clearance Recovery:</strong>
+                A vehicle resumes when its own predicted pedestrian collision corridor becomes safe; it does not have to wait for global pedestrian clearance across the entire crosswalk. No fixed delay timer is used.
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Row 3: Canvas Trajectory Visualizer & Qualitative Timeline -->
+        <div class="grid-2col" style="margin-top: 20px;">
+          <!-- Card 5: Interactive Trajectory Visualizer -->
+          <div class="panel-card">
+            <div class="panel-header">
+              <div>
+                <h3 class="panel-title">V2P Crosswalk Trajectory Inspector</h3>
+                <p class="panel-subtitle">Visualizing P-01 Bézier crossing curve, 6 predicted waypoints, and vehicle safety corridors</p>
+              </div>
+              <span class="badge badge-cyan">Visual VRU Inspector</span>
+            </div>
+
+            <!-- Canvas Container -->
+            <div class="traj-vis-container">
+              <canvas id="pedestrianCanvas" width="460" height="240"></canvas>
+            </div>
+
+            <!-- Waypoints Mini-Table for Pedestrian -->
+            <div class="waypoints-mini-table">
+              <div class="wp-row wp-header">
+                <span>Waypoint</span>
+                <span>Horizon</span>
+                <span>Coordinates (x, y)</span>
+                <span>Corridor Status</span>
+              </div>
+              <div class="wp-row">
+                <span><span class="wp-dot" style="background: #38bdf8;"></span> WP #1</span>
+                <span>+0.25 s</span>
+                <span class="font-mono">(345.0, 55.0) px</span>
+                <span class="text-cyan">East Sidewalk Approach</span>
+              </div>
+              <div class="wp-row">
+                <span><span class="wp-dot" style="background: #ef4444;"></span> WP #2</span>
+                <span>+0.50 s</span>
+                <span class="font-mono">(305.0, 55.0) px</span>
+                <span class="text-red">AMB-01 Lane 2 Conflict</span>
+              </div>
+              <div class="wp-row">
+                <span><span class="wp-dot" style="background: #ef4444;"></span> WP #3</span>
+                <span>+0.75 s</span>
+                <span class="font-mono">(265.0, 55.0) px</span>
+                <span class="text-red">AMB-01 Corridor Exit</span>
+              </div>
+              <div class="wp-row">
+                <span><span class="wp-dot" style="background: #f59e0b;"></span> WP #4</span>
+                <span>+1.00 s</span>
+                <span class="font-mono">(225.0, 55.0) px</span>
+                <span class="text-amber">Lane Divider Transition</span>
+              </div>
+              <div class="wp-row">
+                <span><span class="wp-dot" style="background: #f59e0b;"></span> WP #5</span>
+                <span>+1.25 s</span>
+                <span class="font-mono">(180.0, 55.0) px</span>
+                <span class="text-amber">C-02 Lane 1 Entry</span>
+              </div>
+              <div class="wp-row wp-final">
+                <span><span class="wp-dot wp-dot-final"></span> WP #6 [HORIZON]</span>
+                <span>+1.50 s</span>
+                <span class="font-mono">(140.0, 55.0) px</span>
+                <span class="text-purple">C-02 Lane 1 Conflict Zone</span>
+              </div>
+            </div>
+            <span class="text-muted" style="font-size: 11px; margin-top: 6px; display: block;">
+              * Hover over any waypoint to inspect instantaneous coordinates and corridor overlap.
+            </span>
+          </div>
+
+          <!-- Card 6: V2P Scenario Timeline & Implementation Metrics -->
+          <div class="panel-card">
+            <div class="panel-header">
+              <div>
+                <h3 class="panel-title">V2P Scenario Timeline &amp; Metrics</h3>
+                <p class="panel-subtitle">Chronological event progression and verified implementation parameters</p>
+              </div>
+              <span class="badge badge-outline">Qualitative Sequence</span>
+            </div>
+
+            <!-- Chronological Sequence List -->
+            <div class="v2p-timeline-seq">
+              <div class="tl-seq-step">
+                <div class="tl-step-num">1</div>
+                <div class="tl-step-info">
+                  <strong>P-01 Detected</strong>
+                  <span>Pedestrian initiates crossing at East curb (y = 55 px)</span>
+                </div>
+              </div>
+              <div class="tl-seq-step">
+                <div class="tl-step-num">2</div>
+                <div class="tl-step-info">
+                  <strong>V2P Telemetry Received</strong>
+                  <span>10 Hz PSM broadcast arrives via 160 px DSRC link (15 ms latency)</span>
+                </div>
+              </div>
+              <div class="tl-seq-step">
+                <div class="tl-step-num">3</div>
+                <div class="tl-step-info">
+                  <strong>Pedestrian Trajectory Predicted</strong>
+                  <span>6 future waypoints projected across 1.50s temporal horizon</span>
+                </div>
+              </div>
+              <div class="tl-seq-step">
+                <div class="tl-step-num">4</div>
+                <div class="tl-step-info">
+                  <strong>V2P WARNING</strong>
+                  <span>Projected path intersects forward approach zone (V2P_PREPARE_YIELD)</span>
+                </div>
+              </div>
+              <div class="tl-seq-step">
+                <div class="tl-step-num">5</div>
+                <div class="tl-step-info">
+                  <strong>V2P CRITICAL CONFLICT</strong>
+                  <span>P-01 enters vehicle's forward bumper collision corridor</span>
+                </div>
+              </div>
+              <div class="tl-seq-step">
+                <div class="tl-step-num">6</div>
+                <div class="tl-step-info">
+                  <strong>Safety Fusion Arbitration</strong>
+                  <span>Evaluates physical spatial overlap; overrides lateral evasion with longitudinal yield</span>
+                </div>
+              </div>
+              <div class="tl-seq-step">
+                <div class="tl-step-num">7</div>
+                <div class="tl-step-info">
+                  <strong>Vehicle Brakes / Yields</strong>
+                  <span>Controlled longitudinal deceleration to complete stop (V2P_YIELD_STOP)</span>
+                </div>
+              </div>
+              <div class="tl-seq-step">
+                <div class="tl-step-num">8</div>
+                <div class="tl-step-info">
+                  <strong>Own Collision Corridor Clears</strong>
+                  <span>Pedestrian clears individual vehicle clearance threshold (x_ped &le; x_veh - 25px)</span>
+                </div>
+              </div>
+              <div class="tl-seq-step">
+                <div class="tl-step-num">9</div>
+                <div class="tl-step-info">
+                  <strong>V2P RESUME</strong>
+                  <span>Vehicle transitions to V2P_RESUME and accelerates back toward target speed</span>
+                </div>
+              </div>
+              <div class="tl-seq-step">
+                <div class="tl-step-num">10</div>
+                <div class="tl-step-info">
+                  <strong>Normal Movement Restored</strong>
+                  <span>Vehicle enters nominal cruising (V2P_MONITORING)</span>
+                </div>
+              </div>
+            </div>
+
+            <!-- Implementation Metrics Strip -->
+            <div class="v2p-impl-box">
+              <div class="impl-badge-title">IMPLEMENTATION METRICS (NOT BENCHMARK RESULTS)</div>
+              <div class="impl-grid">
+                <div class="impl-item">
+                  <span class="impl-lbl">Communication Range</span>
+                  <span class="impl-val text-cyan">160 px (~55 m)</span>
+                </div>
+                <div class="impl-item">
+                  <span class="impl-lbl">Telemetry Frequency</span>
+                  <span class="impl-val text-cyan">10 Hz (100 ms)</span>
+                </div>
+                <div class="impl-item">
+                  <span class="impl-lbl">Simulated Link Latency</span>
+                  <span class="impl-val text-amber">15 ms</span>
+                </div>
+                <div class="impl-item">
+                  <span class="impl-lbl">Waypoints Count</span>
+                  <span class="impl-val text-purple">6 Waypoints</span>
+                </div>
+                <div class="impl-item">
+                  <span class="impl-lbl">Prediction Horizon</span>
+                  <span class="impl-val text-purple">1.50 s</span>
+                </div>
+                <div class="impl-item">
+                  <span class="impl-lbl">Temporal Interval</span>
+                  <span class="impl-val text-green">0.25 s / step</span>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- =====================================================================
+           SECTION 8: V2I INFRASTRUCTURE BENCHMARK ANALYSIS (PRESERVED PHASE 10)
            ===================================================================== -->
       <section class="section-container" id="section-v2i-benchmarks">
         <div class="section-header">
           <div class="section-title-wrap">
-            <span class="section-index">SECTION 07</span>
+            <span class="section-index">SECTION 08</span>
             <h2 class="section-title">V2I Infrastructure Preemption Benchmark</h2>
             <p class="section-desc">Rigorous quantitative comparison across 10 controlled paired simulation trials (Baseline vs. V2I)</p>
           </div>
@@ -1168,7 +1816,7 @@
       </section>
 
       <!-- =====================================================================
-           SECTION 8: INTERACTIVE PAIRED TRIALS DATASET TABLE
+           SECTION 9: INTERACTIVE PAIRED TRIALS DATASET TABLE
            ===================================================================== -->
       <section class="panel-card" id="section-trials-table">
         <div class="panel-header">
@@ -1205,7 +1853,7 @@
       </section>
 
       <!-- =====================================================================
-           SECTION 9: ENGINEERING METHODOLOGY & RESEARCH DISCLAIMER
+           SECTION 10: ENGINEERING METHODOLOGY & RESEARCH DISCLAIMER
            ===================================================================== -->
       <section class="grid-3col" style="margin-top: 20px;">
         <!-- Card 1: Experimental Methodology -->
@@ -1249,7 +1897,7 @@
             They demonstrate the mathematical and physical efficacy of the implemented DSRC emergency signal-preemption and V2V evasive safety mechanisms and should not be interpreted as empirical real-world field test data.
           </p>
           <div class="audit-badge">
-            <span>Verified by 226 / 226 Automated Tests</span>
+            <span>Verified by 299 / 299 Automated Tests</span>
           </div>
         </div>
       </section>
@@ -1260,7 +1908,7 @@
       <div class="footer-left">
         <span>AI-Based Collision Avoidance System Using V2X Communication</span>
         <span class="footer-dot">•</span>
-        <span>Dual-Layer V2I + V2V + Advisory AI Architecture</span>
+        <span>Triple-Layer V2I + V2V + V2P + Advisory AI Architecture</span>
         <span class="footer-dot">•</span>
         <span>Deterministic Paired Benchmark Suite</span>
       </div>

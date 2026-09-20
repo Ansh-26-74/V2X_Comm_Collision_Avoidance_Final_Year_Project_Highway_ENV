@@ -150,7 +150,7 @@ class TestPhase13CFinalIntegration(unittest.TestCase):
 
     def test_04_v2i_recovery_after_v2v_maneuver(self):
         """Test 4: Verifies emergency termination and normal cycle recovery execute cleanly after maneuver."""
-        res = self._run_scenario(seed=42, total_frames=1500, enable_hazard=True)
+        res = self._run_scenario(seed=42, total_frames=1700, enable_hazard=True)
         sig = res["sig"]
 
         # Final signal controller state: preemption completed and normal operation active

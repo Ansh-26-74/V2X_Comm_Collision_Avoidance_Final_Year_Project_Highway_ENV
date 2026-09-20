@@ -291,6 +291,8 @@ class TestPhase11FailureAndSafety(unittest.TestCase):
         self.signal.update(2.05)
         self.assertEqual(self.signal.current_phase, CyclePhase.RECOVERY_ALL_RED)
         self.signal.update(1.05)
+        self.assertEqual(self.signal.current_phase, CyclePhase.SOUTH_GREEN)
+        self.signal.update(6.05)
         self.assertEqual(self.signal.current_phase, CyclePhase.NS_RED_EW_GREEN)
 
     # ─────────────────────────────────────────────────────────────────────────

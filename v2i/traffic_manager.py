@@ -45,6 +45,10 @@ class VehicleState(str, Enum):
     # Phase 13B V2V Evasive States
     V2V_EVASIVE_MANEUVER = "V2V_EVASIVE_MANEUVER"
     V2V_EMERGENCY_BRAKING = "V2V_EMERGENCY_BRAKING"
+    # Phase 14 Step 4B V2P Braking States
+    V2P_PREPARE_YIELD = "V2P_PREPARE_YIELD"
+    V2P_YIELD_STOP = "V2P_YIELD_STOP"
+    V2P_RESUME = "V2P_RESUME"
 
 
 class AmbulanceState(str, Enum):
@@ -62,6 +66,18 @@ class AmbulanceState(str, Enum):
     # Phase 13B V2V Evasive States
     V2V_EVASIVE_MANEUVER = "V2V_EVASIVE_MANEUVER"
     V2V_EMERGENCY_BRAKING = "V2V_EMERGENCY_BRAKING"
+    # Phase 14 Step 4B V2P Braking States
+    V2P_PREPARE_YIELD = "V2P_PREPARE_YIELD"
+    V2P_YIELD_STOP = "V2P_YIELD_STOP"
+    V2P_RESUME = "V2P_RESUME"
+
+
+class V2PResponseState(str, Enum):
+    """Discrete longitudinal response states for V2P collision avoidance."""
+    V2P_MONITORING = "V2P_MONITORING"
+    V2P_PREPARE_YIELD = "V2P_PREPARE_YIELD"
+    V2P_YIELD_STOP = "V2P_YIELD_STOP"
+    V2P_RESUME = "V2P_RESUME"
 
 
 # ─────────────────────────────────────────────────────────────────────────────
@@ -129,6 +145,15 @@ class CivilianVehicle:
         # Phase 13A: V2V Inter-vehicle status
         self.hazard_status: str = "NORMAL"
 
+        # Phase 14 Fix: Per-vehicle V2P collision-avoidance state
+        self.original_target_speed: float = float(target_speed)
+        self.v2p_risk_state: str = "PREDICTED_SAFE"
+        self.v2p_response_state: V2PResponseState = V2PResponseState.V2P_MONITORING
+        self.v2p_yield_stop_active: bool = False
+        self.v2p_yield_completed: bool = False
+        self.latest_v2p_prediction: Any | None = None
+        self.v2p_stop_y: float = 350.0
+
         # Set heading angle (radians) and unit movement vector
         if self.approach == "NORTH":
             self.heading = math.pi / 2.0   # Facing South (+Y)
@@ -165,6 +190,11 @@ class CivilianVehicle:
         self.hazard_status = hazard_status
         if target_speed is not None:
             self.target_speed = float(target_speed)
+
+    def clear_hazard(self) -> None:
+        """Phase 13A: Clear hazard state and restore original cruise target speed."""
+        self.hazard_status = "NORMAL"
+        self.target_speed = float(self.original_target_speed)
 
     @property
     def front_pos(self) -> tuple[float, float]:
@@ -279,6 +309,22 @@ class CivilianVehicle:
             if lead_stop_dist < effective_stop_dist:
                 effective_stop_dist = lead_stop_dist
 
+        # Vehicle-specific V2P longitudinal stopping constraint
+        effective_cruise_speed = self.target_speed
+        if not self.cleared:
+            dist_to_v2p_stop = max(0.0, self.front_pos[1] - self.v2p_stop_y) if self.approach == "SOUTH" else 9999.0
+            if self.v2p_response_state == V2PResponseState.V2P_YIELD_STOP or self.v2p_yield_stop_active:
+                if dist_to_v2p_stop < effective_stop_dist:
+                    effective_stop_dist = dist_to_v2p_stop
+            elif self.v2p_response_state == V2PResponseState.V2P_PREPARE_YIELD:
+                prep_stop_dist = dist_to_v2p_stop + 35.0
+                if prep_stop_dist < effective_stop_dist:
+                    effective_stop_dist = prep_stop_dist
+                if dist_to_v2p_stop <= 65.0:
+                    effective_cruise_speed = min(self.target_speed, 55.0)
+                else:
+                    effective_cruise_speed = min(self.target_speed, 45.0)
+
         # Apply smooth proportional deceleration profile
         desired_accel = 0.0
         self.braking = False
@@ -294,7 +340,7 @@ class CivilianVehicle:
                 desired_accel = 0.0
         elif effective_stop_dist < BRAKE_LOOKAHEAD:
             # Smooth proportional deceleration curve: v_target = v_cruise * sqrt(d / d_lookahead)
-            target_v = min(self.target_speed, self.target_speed * math.sqrt(effective_stop_dist / BRAKE_LOOKAHEAD))
+            target_v = min(effective_cruise_speed, effective_cruise_speed * math.sqrt(effective_stop_dist / BRAKE_LOOKAHEAD))
             err = target_v - self.speed
             if err < 0:
                 desired_accel = max(-MAX_BRAKE, err * 4.0)
@@ -303,12 +349,13 @@ class CivilianVehicle:
                 desired_accel = min(MAX_ACCEL, err * 2.0)
         else:
             # Free flow: accelerate toward cruise speed
-            speed_err = self.target_speed - self.speed
+            speed_err = effective_cruise_speed - self.speed
             desired_accel = math.copysign(min(abs(speed_err) * 1.5, MAX_ACCEL), speed_err)
 
         # 4. Integrate kinematics
         self.speed = max(0.0, self.speed + desired_accel * dt)
-        if (signal_stop_needed or (lead_gap is not None and lead_gap <= MIN_FOLLOW_GAP + 2.0)) and effective_stop_dist <= 2.0 and self.speed < 2.5:
+        v2p_stopping = (self.v2p_yield_stop_active or self.v2p_response_state == V2PResponseState.V2P_YIELD_STOP)
+        if (signal_stop_needed or (lead_gap is not None and lead_gap <= MIN_FOLLOW_GAP + 2.0) or v2p_stopping) and effective_stop_dist <= 2.0 and self.speed < 2.5:
             self.speed = 0.0
 
         self.x += self.vx * self.speed * dt
@@ -398,6 +445,22 @@ class AmbulanceVehicle(CivilianVehicle):
 
         # Phase 13D Step 4: Deterministic Safety Fusion attribute
         self.latest_safety_fusion: Any | None = None
+
+        # Phase 14 Step 2: V2P (Vehicle-to-Pedestrian) Communication attributes
+        self.v2p_enabled: bool = True
+        self.latest_v2p_telemetry: Any | None = None
+        self.v2p_detected_pedestrian_id: str | None = None
+        self.v2p_pedestrian_in_range: bool = False
+
+        # Phase 14 Step 3: V2P Trajectory Prediction & Conflict State
+        self.latest_v2p_prediction: Any | None = None
+        self.v2p_risk_state: str = "PREDICTED_SAFE"
+
+        # Phase 14 Step 4B: V2P Collision-Avoidance Braking & Yielding attributes
+        self.v2p_response_state: V2PResponseState = V2PResponseState.V2P_MONITORING
+        self.v2p_yield_stop_active: bool = False
+        self.v2p_yield_completed: bool = False
+        self.v2p_stop_y: float = 350.0  # Stop line boundary before North crosswalk (y=325)
 
     def evaluate_overtaking(
         self,
@@ -626,6 +689,7 @@ class AmbulanceVehicle(CivilianVehicle):
         lead_vehicle: "CivilianVehicle | None",
         intersection_blocked: bool = False,
         all_vehicles: "list[CivilianVehicle] | None" = None,
+        pedestrian: Any | None = None,
     ) -> None:
         """Phase 7: Update emergency vehicle movement, authorization, crossing, and clearance."""
         # Toggle lightbar strobe at ~4.5 Hz
@@ -795,30 +859,95 @@ class AmbulanceVehicle(CivilianVehicle):
                     logger.info(f"[{self.vehicle_id}] OVERTAKING lane change complete at x={self.x}")
 
         # 6. Spacing constraint & stopping distance calculation (Section 5 & 13)
+        # Phase 14 Step 4B: V2P Collision-Avoidance Response States (Longitudinal Only)
+        if intersection_exit > 0.0:
+            self.v2p_stop_y = intersection_exit
+        else:
+            self.v2p_stop_y = 350.0
+
+        dist_to_v2p_stop = max(0.0, self.front_pos[1] - self.v2p_stop_y)
+
+        v2p_pred = self.latest_v2p_prediction
+        fusion = self.latest_safety_fusion
+
+        v2p_risk = "PREDICTED_SAFE"
+        if v2p_pred is not None and getattr(v2p_pred, "prediction_available", False):
+            v2p_risk = getattr(v2p_pred, "risk_state", "PREDICTED_SAFE")
+        elif fusion is not None and hasattr(fusion, "v2p_risk_state"):
+            v2p_risk = fusion.v2p_risk_state
+
+        has_v2p_conflict = (v2p_risk == "PREDICTED_CONFLICT")
+        has_v2p_warning = (v2p_risk == "PREDICTED_WARNING")
+
+        ped_cleared = False
+        if pedestrian is not None and getattr(pedestrian, "active", False):
+            cw_st = getattr(pedestrian, "crosswalk_state", None)
+            from v2i.pedestrian import CrosswalkState
+            ped_cleared = (
+                cw_st == CrosswalkState.CLEARED
+                or getattr(pedestrian, "u", 0.0) >= 1.0
+                or (self.approach == "SOUTH" and getattr(pedestrian, "x", 999.0) <= (self.x - 25.0))
+                or getattr(pedestrian, "x", 999.0) <= 490.0
+            )
+        elif v2p_pred is not None and getattr(v2p_pred, "status_message", "") == "CLEARED":
+            ped_cleared = True
+        elif v2p_risk == "PREDICTED_SAFE":
+            ped_cleared = True
+
+        if self.cleared:
+            # Post-intersection clearance: no V2P braking
+            self.v2p_response_state = V2PResponseState.V2P_MONITORING
+            self.v2p_yield_stop_active = False
+        elif self.v2p_yield_stop_active or self.v2p_response_state in (V2PResponseState.V2P_YIELD_STOP, V2PResponseState.V2P_PREPARE_YIELD):
+            # Persistent stop/prepare state: resume when vehicle-specific conditions are met:
+            # 1. Pedestrian has cleared vehicle's collision corridor
+            # 2. V2P risk is safe and no conflict
+            # 3. No higher priority V2V critical threat
+            # 4. Intersection signal state permits proceeding
+            no_v2v_threat = (not self.v2v_emergency_braking and self.v2v_risk_state != "CRITICAL")
+            # In-intersection authorized ambulance has clearance to exit once pedestrian clears
+            signal_ok = self.is_authorized or (signal_state == SignalState.GREEN)
+            can_resume = (ped_cleared and v2p_risk == "PREDICTED_SAFE" and not has_v2p_conflict and no_v2v_threat and signal_ok)
+
+            if can_resume:
+                self.v2p_yield_stop_active = False
+                self.v2p_yield_completed = True
+                self.v2p_response_state = V2PResponseState.V2P_RESUME
+                self.target_speed = float(self.emergency_cruise_speed)
+                logger.info(f"[{self.vehicle_id}] V2P_RESUME: Pedestrian P-01 cleared vehicle path. Resuming acceleration.")
+            elif has_v2p_conflict:
+                self.v2p_yield_stop_active = True
+                self.v2p_response_state = V2PResponseState.V2P_YIELD_STOP
+            elif has_v2p_warning:
+                if not self.v2p_yield_stop_active:
+                    self.v2p_response_state = V2PResponseState.V2P_PREPARE_YIELD
+        elif self.v2p_response_state == V2PResponseState.V2P_RESUME:
+            if self.speed >= self.target_speed - 2.0 or self.cleared:
+                self.v2p_response_state = V2PResponseState.V2P_MONITORING
+        elif not self.v2p_yield_completed:
+            if has_v2p_conflict:
+                self.v2p_yield_stop_active = True
+                self.v2p_response_state = V2PResponseState.V2P_YIELD_STOP
+                logger.info(f"[{self.vehicle_id}] V2P_YIELD_STOP: Pedestrian conflict predicted. Yielding before crosswalk.")
+            elif has_v2p_warning:
+                self.v2p_response_state = V2PResponseState.V2P_PREPARE_YIELD
+            elif self.v2p_response_state != V2PResponseState.V2P_RESUME:
+                self.v2p_response_state = V2PResponseState.V2P_MONITORING
+
         effective_stop_dist = 9999.0
         if signal_stop_needed:
             effective_stop_dist = target_stop_dist
 
         lead_in_lane = None
-        lead_in_lane_gap = 9999.0
         for v in vehicles_list:
-            if v.y < self.y:
-                if abs(v.x - self.x) < (self.width + v.width) / 2.0 + 2.0:
-                    gap = (self.front_pos[1] - v.rear_pos[1])
-                    if 0.0 <= gap < lead_in_lane_gap:
-                        lead_in_lane_gap = gap
+            if v is not self and v.approach == self.approach and abs(v.x - self.x) < 15.0:
+                if v.y < self.y:
+                    if lead_in_lane is None or v.y > lead_in_lane.y:
                         lead_in_lane = v
 
-        if lead_in_lane is not None:
-            veh_stop_dist = lead_in_lane_gap - MIN_FOLLOW_GAP
-            if veh_stop_dist < effective_stop_dist:
-                effective_stop_dist = veh_stop_dist
-
-        # Phase 13B: If V2V emergency braking is active, enforce strict stop behind threat
-        if self.v2v_emergency_braking:
-            threat_gap = 9999.0
-            if self.latest_v2v_threat is not None and self.latest_v2v_threat.y < self.y:
-                threat_rear_y = self.latest_v2v_threat.y + 18.0  # civilian half length
+        if self.latest_v2v_threat is not None or lead_in_lane is not None:
+            if self.latest_v2v_threat is not None:
+                threat_rear_y = self.latest_v2v_threat.y + (36.0 / 2.0)
                 threat_gap = max(0.0, self.front_pos[1] - threat_rear_y)
             elif lead_in_lane is not None:
                 threat_gap = (self.front_pos[1] - lead_in_lane.rear_pos[1])
@@ -826,6 +955,16 @@ class AmbulanceVehicle(CivilianVehicle):
             v2v_stop_dist = max(0.0, threat_gap - MIN_FOLLOW_GAP)
             if v2v_stop_dist < effective_stop_dist:
                 effective_stop_dist = v2v_stop_dist
+
+        # Phase 14 Step 4B: Enforce longitudinal stopping distance for V2P
+        if not self.cleared:
+            if self.v2p_response_state == V2PResponseState.V2P_YIELD_STOP or self.v2p_yield_stop_active:
+                if dist_to_v2p_stop < effective_stop_dist:
+                    effective_stop_dist = dist_to_v2p_stop
+            elif self.v2p_response_state == V2PResponseState.V2P_PREPARE_YIELD:
+                prep_stop_dist = dist_to_v2p_stop + 35.0
+                if prep_stop_dist < effective_stop_dist:
+                    effective_stop_dist = prep_stop_dist
 
         # 7. Acceleration and smooth deterministic deceleration
         desired_accel = 0.0
@@ -861,7 +1000,10 @@ class AmbulanceVehicle(CivilianVehicle):
                     self.speed = 0.0
                     desired_accel = 0.0
             elif effective_stop_dist < BRAKE_LOOKAHEAD:
-                target_v = min(self.target_speed, self.target_speed * math.sqrt(max(0.0, effective_stop_dist) / BRAKE_LOOKAHEAD))
+                effective_cruise = self.target_speed
+                if self.v2p_response_state == V2PResponseState.V2P_PREPARE_YIELD:
+                    effective_cruise = min(self.target_speed, 45.0 if dist_to_v2p_stop > 65.0 else 55.0)
+                target_v = min(effective_cruise, effective_cruise * math.sqrt(max(0.0, effective_stop_dist) / BRAKE_LOOKAHEAD))
                 err = target_v - self.speed
                 if err < 0:
                     desired_accel = max(-MAX_BRAKE, err * 4.0)
@@ -880,6 +1022,9 @@ class AmbulanceVehicle(CivilianVehicle):
         self.speed = max(0.0, self.speed + desired_accel * dt)
         if effective_stop_dist <= 2.0 and self.speed < 2.5:
             self.speed = 0.0
+        if self.v2p_yield_stop_active and dist_to_v2p_stop <= 2.0:
+            self.speed = 0.0
+            self.braking = True
 
         # Prospective forward movement collision check (HARD COLLISION INVARIANT)
         prospective_y = self.y + self.vy * self.speed * dt
@@ -906,6 +1051,15 @@ class AmbulanceVehicle(CivilianVehicle):
         elif is_exiting:
             self.state = VehicleState.EXITING_INTERSECTION
             self.ambulance_state = AmbulanceState.EXITING_INTERSECTION
+        elif self.v2p_yield_stop_active or self.v2p_response_state == V2PResponseState.V2P_YIELD_STOP:
+            self.state = VehicleState.V2P_YIELD_STOP
+            self.ambulance_state = AmbulanceState.V2P_YIELD_STOP
+        elif self.v2p_response_state == V2PResponseState.V2P_PREPARE_YIELD:
+            self.state = VehicleState.V2P_PREPARE_YIELD
+            self.ambulance_state = AmbulanceState.V2P_PREPARE_YIELD
+        elif self.v2p_response_state == V2PResponseState.V2P_RESUME:
+            self.state = VehicleState.V2P_RESUME
+            self.ambulance_state = AmbulanceState.V2P_RESUME
         elif self.in_intersection:
             self.state = VehicleState.CROSSING_INTERSECTION
             self.ambulance_state = AmbulanceState.CROSSING_INTERSECTION
@@ -954,6 +1108,7 @@ class TrafficManager:
         enable_v2v_hazard: bool = True,
         ai_predictor: Any | None = None,
         safety_fusion: Any | None = None,
+        enable_v2p: bool = False,
     ):
         self.cx = center_x
         self.cy = center_y
@@ -978,6 +1133,9 @@ class TrafficManager:
         self.enable_v2v_hazard: bool = enable_v2v_hazard
         self._v2v_hazard_injected: bool = False
 
+        # Phase 14: V2P demonstration flag
+        self.enable_v2p: bool = enable_v2p
+
         # Phase 13D: Live AI Trajectory Predictor (Step 3)
         self.ai_predictor = ai_predictor
         self.ai_loading: bool = (ai_predictor is None)
@@ -995,6 +1153,15 @@ class TrafficManager:
                 self.safety_fusion = None
         else:
             self.safety_fusion = safety_fusion
+
+        # Phase 14 Step 2: Connected Pedestrian P-01 & V2P Communication
+        self.pedestrian: Any | None = None
+        self.v2p_manager: Any | None = None
+        self.v2p_active: bool = False
+
+        # Phase 14 Step 3: Pedestrian Trajectory Predictor & Risk State
+        self.pedestrian_predictor: Any | None = None
+        self.latest_v2p_prediction: Any | None = None
 
         # Lane center coordinates
         self.lane_coords = {
@@ -1071,6 +1238,34 @@ class TrafficManager:
         if self.ambulance is None and not self._ambulance_spawned and sim_time >= self.ambulance_spawn_time:
             self._spawn_ambulance()
 
+        # Check V2P activation trigger
+        if self.ambulance is not None and not self.v2p_active and self.latest_v2p_prediction is None:
+            should_activate_v2p = False
+            if self.enable_v2p:
+                should_activate_v2p = (
+                    self.ambulance.in_intersection
+                    or self.ambulance.state == VehicleState.CROSSING_INTERSECTION
+                    or self.ambulance.cleared
+                )
+            else:
+                should_activate_v2p = self.ambulance.cleared
+
+            if should_activate_v2p:
+                self.v2p_active = True
+                from v2i.pedestrian import ConnectedPedestrian
+                from v2i.v2p_manager import IntersectionV2PManager
+                if self.pedestrian is None:
+                    self.pedestrian = ConnectedPedestrian()
+                if not self.pedestrian.active:
+                    self.pedestrian.activate(sim_time)
+                if self.v2p_manager is None:
+                    self.v2p_manager = IntersectionV2PManager()
+                logger.info("[V2P] Phase 14: Connected pedestrian P-01 activated.")
+
+        # Advance V2P communication & per-vehicle conflict prediction before updating vehicle control
+        if self.v2p_active or (self.pedestrian is not None and self.pedestrian.active) or self.latest_v2p_prediction is not None:
+            self._step_v2p(dt, sim_time)
+
         # 2. Update civilian vehicles
         for vehicle in self.vehicles:
             app = vehicle.approach
@@ -1135,6 +1330,7 @@ class TrafficManager:
                 lead_vehicle=lead_veh,
                 intersection_blocked=blocked,
                 all_vehicles=self.vehicles,
+                pedestrian=self.pedestrian,
             )
 
             # Phase 7 & 8: Record single cleared event & notify signal controller
@@ -1144,6 +1340,29 @@ class TrafficManager:
                     self.ambulance_cleared_events.append(event_str)
                     if signal_controller is not None and hasattr(signal_controller, "notify_ambulance_cleared"):
                         signal_controller.notify_ambulance_cleared(self.ambulance.vehicle_id)
+
+            # Phase 14 Step 4A: V2P demonstration activation
+            # Active in-intersection when enable_v2p=True; fallback post-clearance when enable_v2p=False
+            should_activate_v2p = False
+            if self.enable_v2p:
+                should_activate_v2p = (
+                    self.ambulance.in_intersection
+                    or self.ambulance.state == VehicleState.CROSSING_INTERSECTION
+                    or self.ambulance.cleared
+                )
+            else:
+                should_activate_v2p = self.ambulance.cleared
+
+            if should_activate_v2p and not self.v2p_active:
+                self.v2p_active = True
+                from v2i.pedestrian import ConnectedPedestrian
+                from v2i.v2p_manager import IntersectionV2PManager
+                if self.pedestrian is None:
+                    self.pedestrian = ConnectedPedestrian()
+                self.pedestrian.activate(sim_time)
+                if self.v2p_manager is None:
+                    self.v2p_manager = IntersectionV2PManager()
+                logger.info("[V2P] Phase 14: Connected pedestrian P-01 activated.")
 
             # Phase 4 V2I communication step (within range & throttled rate)
             if v2i_channel is not None and rsu_pos is not None:
@@ -1233,6 +1452,8 @@ class TrafficManager:
                             target_lane_safe=target_safe,
                             sim_time=sim_time,
                             in_intersection=self.ambulance.in_intersection,
+                            v2p_prediction=self.ambulance.latest_v2p_prediction,
+                            v2p_risk=self.ambulance.v2p_risk_state,
                         )
                         self.ambulance.latest_safety_fusion = fusion_res
                     except Exception as e:
@@ -1252,6 +1473,14 @@ class TrafficManager:
                                 logger.info(f"[{v.vehicle_id}] V2V HAZARD TRIGGERED: Unexpected deceleration to 15.0 px/s")
                                 break
 
+                # Phase 13A / V2P Recovery: Resolve V2V hazard once AMB-01 has completed overtaking
+                if self.ambulance is not None and self._v2v_hazard_injected:
+                    for v in self.vehicles:
+                        if v.hazard_status == "DECELERATING":
+                            if self.ambulance.overtaking_complete or self.ambulance.y <= v.y or self.ambulance.in_intersection:
+                                v.clear_hazard()
+                                logger.info(f"[{v.vehicle_id}] V2V HAZARD RESOLVED: AMB-01 clear. Restoring cruise speed {v.target_speed:.1f} px/s.")
+
             if self._is_off_screen(self.ambulance):
                 self.ambulance = None
 
@@ -1264,6 +1493,129 @@ class TrafficManager:
             self._spawn_timer = self.spawn_interval
             if len(self.vehicles) < self.max_vehicles:
                 self._try_spawn_vehicle()
+
+    def _step_v2p(self, dt: float, sim_time: float) -> None:
+        """Advance connected pedestrian kinematics, V2P comms, and per-vehicle conflict prediction."""
+        if self.pedestrian is not None and self.pedestrian.active:
+            self.pedestrian.update(dt, sim_time)
+
+            if self.v2p_manager is not None:
+                msg = self.pedestrian.get_v2p_telemetry(sim_time)
+                amb_pos = (self.ambulance.x, self.ambulance.y) if self.ambulance else (628.0, 325.0)
+                in_range = self.v2p_manager.is_in_range((self.pedestrian.x, self.pedestrian.y), amb_pos) if self.ambulance else False
+
+                if self.ambulance is not None:
+                    self.ambulance.v2p_pedestrian_in_range = in_range
+                    self.v2p_manager.broadcast(sim_time, msg, receiver_pos=amb_pos)
+                    delivered = self.v2p_manager.deliver(sim_time, receiver_id="AMB-01")
+                    if delivered:
+                        self.ambulance.latest_v2p_telemetry = delivered[-1]
+                        self.ambulance.v2p_detected_pedestrian_id = delivered[-1].sender_id
+
+                # Phase 14 Step 3: Pedestrian Trajectory Prediction & Corridor Conflict Analysis
+                if self.pedestrian_predictor is None:
+                    from ai.intersection_ai.pedestrian_predictor import PedestrianTrajectoryPredictor
+                    self.pedestrian_predictor = PedestrianTrajectoryPredictor()
+
+                amb_pos_tuple = (self.ambulance.x, self.ambulance.y) if self.ambulance else None
+                amb_spd = self.ambulance.speed if self.ambulance else 95.0
+                pred = self.pedestrian_predictor.predict(
+                    telemetry=msg,
+                    ambulance_pos=amb_pos_tuple,
+                    ambulance_speed=amb_spd,
+                )
+                self.latest_v2p_prediction = pred
+                if self.ambulance is not None:
+                    self.ambulance.latest_v2p_prediction = pred
+                    self.ambulance.v2p_risk_state = pred.risk_state
+
+                # Phase 14 Fix: Per-vehicle V2P conflict evaluation for all civilian vehicles
+                for veh in self.vehicles:
+                    veh_risk, veh_conflict, veh_min_dist, veh_ttc = self.pedestrian_predictor.evaluate_vehicle_conflict(
+                        vehicle=veh,
+                        prediction_result=pred,
+                        telemetry=msg,
+                    )
+                    veh.latest_v2p_prediction = pred
+                    veh.v2p_risk_state = veh_risk
+
+                    # Determine per-vehicle pedestrian clearance
+                    veh_ped_cleared = False
+                    if self.pedestrian is not None and getattr(self.pedestrian, "active", False):
+                        cw_st = getattr(self.pedestrian, "crosswalk_state", None)
+                        from v2i.pedestrian import CrosswalkState
+                        veh_ped_cleared = (
+                            cw_st == CrosswalkState.CLEARED
+                            or getattr(self.pedestrian, "u", 0.0) >= 1.0
+                            or (veh.approach == "SOUTH" and getattr(self.pedestrian, "x", 999.0) <= (veh.x - 25.0))
+                            or getattr(self.pedestrian, "x", 999.0) <= 490.0
+                        )
+                    elif pred is not None and getattr(pred, "status_message", "") == "CLEARED":
+                        veh_ped_cleared = True
+                    elif veh_risk == "PREDICTED_SAFE":
+                        veh_ped_cleared = True
+
+                    if veh.cleared:
+                        veh.v2p_response_state = V2PResponseState.V2P_MONITORING
+                        veh.v2p_yield_stop_active = False
+                    elif veh.v2p_yield_stop_active or veh.v2p_response_state in (V2PResponseState.V2P_YIELD_STOP, V2PResponseState.V2P_PREPARE_YIELD):
+                        can_resume = (veh_ped_cleared and veh_risk == "PREDICTED_SAFE" and not veh_conflict)
+                        if can_resume:
+                            veh.v2p_yield_stop_active = False
+                            veh.v2p_yield_completed = True
+                            veh.v2p_response_state = V2PResponseState.V2P_RESUME
+                            veh.target_speed = float(veh.original_target_speed)
+                            logger.info(f"[{veh.vehicle_id}] V2P_RESUME: Pedestrian P-01 cleared vehicle path. Resuming.")
+                        elif veh_conflict:
+                            veh.v2p_yield_stop_active = True
+                            veh.v2p_response_state = V2PResponseState.V2P_YIELD_STOP
+                        elif veh_risk == "PREDICTED_WARNING":
+                            if not veh.v2p_yield_stop_active:
+                                veh.v2p_response_state = V2PResponseState.V2P_PREPARE_YIELD
+                    elif veh.v2p_response_state == V2PResponseState.V2P_RESUME:
+                        if veh.speed >= veh.target_speed - 2.0 or veh.cleared:
+                            veh.v2p_response_state = V2PResponseState.V2P_MONITORING
+                    elif not veh.v2p_yield_completed:
+                        if veh_conflict:
+                            veh.v2p_yield_stop_active = True
+                            veh.v2p_response_state = V2PResponseState.V2P_YIELD_STOP
+                            logger.info(f"[{veh.vehicle_id}] V2P_YIELD_STOP: Pedestrian conflict predicted. Yielding before crosswalk.")
+                        elif veh_risk == "PREDICTED_WARNING":
+                            veh.v2p_response_state = V2PResponseState.V2P_PREPARE_YIELD
+                        elif veh.v2p_response_state != V2PResponseState.V2P_RESUME:
+                            veh.v2p_response_state = V2PResponseState.V2P_MONITORING
+        elif self.latest_v2p_prediction is not None and self.pedestrian_predictor is not None:
+            for veh in self.vehicles:
+                veh_risk, veh_conflict, veh_min_dist, veh_ttc = self.pedestrian_predictor.evaluate_vehicle_conflict(
+                    vehicle=veh,
+                    prediction_result=self.latest_v2p_prediction,
+                )
+                veh.v2p_risk_state = veh_risk
+                if veh.cleared:
+                    veh.v2p_response_state = V2PResponseState.V2P_MONITORING
+                    veh.v2p_yield_stop_active = False
+                elif veh.v2p_yield_stop_active or veh.v2p_response_state in (V2PResponseState.V2P_YIELD_STOP, V2PResponseState.V2P_PREPARE_YIELD):
+                    if veh_risk == "PREDICTED_SAFE" and not veh_conflict:
+                        veh.v2p_yield_stop_active = False
+                        veh.v2p_yield_completed = True
+                        veh.v2p_response_state = V2PResponseState.V2P_RESUME
+                        veh.target_speed = float(veh.original_target_speed)
+                        logger.info(f"[{veh.vehicle_id}] V2P_RESUME: Pedestrian P-01 cleared vehicle path. Resuming.")
+                    elif veh_conflict:
+                        veh.v2p_yield_stop_active = True
+                        veh.v2p_response_state = V2PResponseState.V2P_YIELD_STOP
+                    elif veh_risk == "PREDICTED_WARNING":
+                        if not veh.v2p_yield_stop_active:
+                            veh.v2p_response_state = V2PResponseState.V2P_PREPARE_YIELD
+                elif veh.v2p_response_state == V2PResponseState.V2P_RESUME:
+                    if veh.speed >= veh.target_speed - 2.0 or veh.cleared:
+                        veh.v2p_response_state = V2PResponseState.V2P_MONITORING
+                elif not veh.v2p_yield_completed:
+                    if veh_conflict:
+                        veh.v2p_yield_stop_active = True
+                        veh.v2p_response_state = V2PResponseState.V2P_YIELD_STOP
+                    elif veh_risk == "PREDICTED_WARNING":
+                        veh.v2p_response_state = V2PResponseState.V2P_PREPARE_YIELD
 
     def _find_lead_vehicle(self, veh: CivilianVehicle) -> CivilianVehicle | None:
         """Find the vehicle directly ahead in the same approach lane."""
@@ -1379,3 +1731,14 @@ class TrafficManager:
         if self.safety_fusion is not None:
             self.safety_fusion.reset()
         self._last_ai_feed_time = -float("inf")
+
+        # Phase 14 Step 2 & 3: Reset V2P
+        if self.pedestrian is not None:
+            self.pedestrian.reset()
+        self.pedestrian = None
+        if self.v2p_manager is not None:
+            self.v2p_manager.reset()
+        self.v2p_manager = None
+        self.v2p_active = False
+        self.pedestrian_predictor = None
+        self.latest_v2p_prediction = None

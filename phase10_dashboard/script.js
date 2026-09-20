@@ -200,6 +200,10 @@
 
     // 3. Render Table
     renderTable(data);
+
+    // 4. Render Canvases
+    renderTrajectoryCanvas();
+    renderPedestrianCanvas();
   }
 
   function formatNum(val) {
@@ -864,6 +868,297 @@
   }
 
   // ───────────────────────────────────────────────────────────────────────────
+  // 6b. Interactive V2P Pedestrian Trajectory Visualizer Canvas
+  // ───────────────────────────────────────────────────────────────────────────
+
+  const pedWaypointsData = [
+    { num: 1, dt: 0.25, simX: 682.0, simY: 325.0, canvasX: 345, canvasY: 55, status: 'APPROACH', color: '#38bdf8' },
+    { num: 2, dt: 0.50, simX: 644.0, simY: 325.0, canvasX: 305, canvasY: 55, status: 'CONFLICT (AMB-01)', color: '#ef4444' },
+    { num: 3, dt: 0.75, simX: 606.0, simY: 325.0, canvasX: 265, canvasY: 55, status: 'CONFLICT (AMB-01)', color: '#ef4444' },
+    { num: 4, dt: 1.00, simX: 568.0, simY: 325.0, canvasX: 225, canvasY: 55, status: 'TRANSITION', color: '#f59e0b' },
+    { num: 5, dt: 1.25, simX: 530.0, simY: 325.0, canvasX: 180, canvasY: 55, status: 'WARNING (C-02)', color: '#f59e0b' },
+    { num: 6, dt: 1.50, simX: 492.0, simY: 325.0, canvasX: 140, canvasY: 55, status: 'HORIZON (C-02)', color: '#c084fc', isFinal: true },
+  ];
+  let hoveredPedWaypoint = null;
+
+  function renderPedestrianCanvas() {
+    const canvas = document.getElementById('pedestrianCanvas');
+    if (!canvas) return;
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return;
+
+    const dpr = window.devicePixelRatio || 1;
+    const w = 460;
+    const h = 240;
+
+    canvas.width = w * dpr;
+    canvas.height = h * dpr;
+    canvas.style.width = `${w}px`;
+    canvas.style.height = `${h}px`;
+    ctx.scale(dpr, dpr);
+
+    // Background: dark asphalt
+    ctx.fillStyle = '#080c16';
+    ctx.fillRect(0, 0, w, h);
+
+    // Roadway boundaries (Southbound Approach to Intersection)
+    const roadLeft = 40;
+    const roadRight = 420;
+    const roadMid = 230;
+    const lane1X = 145; // Civilian C-02
+    const lane2X = 315; // Ambulance AMB-01
+
+    // Asphalt surface
+    ctx.fillStyle = '#0f172a';
+    ctx.fillRect(roadLeft, 0, roadRight - roadLeft, h);
+
+    // Road edge curbs
+    ctx.strokeStyle = '#334155';
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.moveTo(roadLeft, 0); ctx.lineTo(roadLeft, h);
+    ctx.moveTo(roadRight, 0); ctx.lineTo(roadRight, h);
+    ctx.stroke();
+
+    // Center dashed lane divider
+    ctx.strokeStyle = 'rgba(255, 255, 255, 0.25)';
+    ctx.lineWidth = 2;
+    ctx.setLineDash([8, 8]);
+    ctx.beginPath();
+    ctx.moveTo(roadMid, 0);
+    ctx.lineTo(roadMid, h);
+    ctx.stroke();
+    ctx.setLineDash([]);
+
+    // Lane Labels
+    ctx.fillStyle = 'rgba(148, 163, 184, 0.5)';
+    ctx.font = '10px monospace';
+    ctx.textAlign = 'center';
+    ctx.fillText('LANE 1 (C-02 x=145)', lane1X, h - 8);
+    ctx.fillText('LANE 2 (AMB-01 x=315)', lane2X, h - 8);
+
+    // Crosswalk zebra stripes (y = 42 to 68)
+    const cwTop = 42;
+    const cwBottom = 68;
+    ctx.fillStyle = 'rgba(255, 255, 255, 0.18)';
+    for (let stripeX = roadLeft + 6; stripeX < roadRight - 10; stripeX += 18) {
+      ctx.fillRect(stripeX, cwTop, 10, cwBottom - cwTop);
+    }
+
+    // Crosswalk Boundary Lines
+    ctx.strokeStyle = 'rgba(255, 255, 255, 0.4)';
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    ctx.moveTo(roadLeft, cwTop); ctx.lineTo(roadRight, cwTop);
+    ctx.moveTo(roadLeft, cwBottom); ctx.lineTo(roadRight, cwBottom);
+    ctx.stroke();
+
+    ctx.fillStyle = '#94a3b8';
+    ctx.font = '9px monospace';
+    ctx.textAlign = 'left';
+    ctx.fillText('PEDESTRIAN CROSSWALK (P-01 TRAJECTORY)', roadLeft + 6, cwTop - 6);
+
+    // Conflict Area Highlight in Lane 2 (Crosswalk x AMB-01 Corridor)
+    ctx.fillStyle = 'rgba(239, 68, 68, 0.22)';
+    ctx.strokeStyle = 'rgba(239, 68, 68, 0.6)';
+    ctx.lineWidth = 1.5;
+    roundRect(ctx, lane2X - 35, cwTop - 2, 70, (cwBottom - cwTop) + 4, 3, true, true);
+
+    ctx.fillStyle = '#ef4444';
+    ctx.font = 'bold 8px monospace';
+    ctx.textAlign = 'center';
+    ctx.fillText('CONFLICT AREA', lane2X, cwTop + 16);
+
+    // Vehicle 1: AMB-01 (Lane 2, halted in yield stop)
+    const ambY = 160;
+    // AMB-01 Forward Safety Corridor (Buffer)
+    ctx.fillStyle = 'rgba(239, 68, 68, 0.12)';
+    ctx.strokeStyle = 'rgba(239, 68, 68, 0.4)';
+    ctx.lineWidth = 1;
+    ctx.setLineDash([3, 3]);
+    ctx.strokeRect(lane2X - 18, cwBottom, 36, ambY - cwBottom);
+    ctx.fillRect(lane2X - 18, cwBottom, 36, ambY - cwBottom);
+    ctx.setLineDash([]);
+
+    ctx.fillStyle = 'rgba(239, 68, 68, 0.85)';
+    ctx.font = '8px monospace';
+    ctx.fillText('AMB-01 YIELD ZONE', lane2X, ambY - 10);
+
+    // Draw Ambulance Body
+    ctx.fillStyle = '#f8fafc';
+    ctx.strokeStyle = '#38bdf8';
+    ctx.lineWidth = 1.5;
+    roundRect(ctx, lane2X - 11, ambY, 22, 34, 4, true, true);
+
+    // Red stripes
+    ctx.fillStyle = '#ef4444';
+    ctx.fillRect(lane2X - 11, ambY + 6, 2, 22);
+    ctx.fillRect(lane2X + 9, ambY + 6, 2, 22);
+
+    // Strobe
+    ctx.fillStyle = '#38bdf8';
+    ctx.fillRect(lane2X - 6, ambY + 4, 12, 3);
+
+    ctx.fillStyle = '#0f172a';
+    ctx.font = 'bold 8px monospace';
+    ctx.fillText('AMB-01', lane2X, ambY + 20);
+
+    // AMB Status Pill
+    ctx.fillStyle = '#f87171';
+    ctx.font = 'bold 8px monospace';
+    ctx.fillText('V2P_YIELD_STOP', lane2X, ambY + 44);
+
+    // Vehicle 2: C-02 (Lane 1, approaching and slowing)
+    const c02Y = 185;
+    // C-02 Warning Corridor
+    ctx.fillStyle = 'rgba(245, 158, 11, 0.08)';
+    ctx.strokeStyle = 'rgba(245, 158, 11, 0.35)';
+    ctx.lineWidth = 1;
+    ctx.setLineDash([3, 3]);
+    ctx.strokeRect(lane1X - 16, cwBottom, 32, c02Y - cwBottom);
+    ctx.fillRect(lane1X - 16, cwBottom, 32, c02Y - cwBottom);
+    ctx.setLineDash([]);
+
+    ctx.fillStyle = 'rgba(245, 158, 11, 0.8)';
+    ctx.font = '8px monospace';
+    ctx.fillText('C-02 WARNING ZONE', lane1X, c02Y - 10);
+
+    // Draw C-02 Body
+    ctx.fillStyle = '#334155';
+    ctx.strokeStyle = '#94a3b8';
+    ctx.lineWidth = 1.5;
+    roundRect(ctx, lane1X - 10, c02Y, 20, 30, 4, true, true);
+
+    ctx.fillStyle = '#1e293b';
+    ctx.fillRect(lane1X - 7, c02Y + 4, 14, 6);
+    ctx.fillStyle = '#cbd5e1';
+    ctx.font = 'bold 8px monospace';
+    ctx.fillText('C-02', lane1X, c02Y + 20);
+
+    // C-02 Status Pill
+    ctx.fillStyle = '#fbbf24';
+    ctx.font = 'bold 8px monospace';
+    ctx.fillText('V2P_PREPARE_YIELD', lane1X, c02Y + 40);
+
+    // Pedestrian P-01 Position on East Sidewalk
+    const pedX = 390;
+    const pedY = 55;
+
+    // Draw Pedestrian Trajectory Line through the 6 waypoints
+    ctx.strokeStyle = 'rgba(168, 85, 247, 0.85)';
+    ctx.lineWidth = 2;
+    ctx.setLineDash([4, 3]);
+    ctx.beginPath();
+    ctx.moveTo(pedX, pedY);
+    pedWaypointsData.forEach(wp => {
+      ctx.lineTo(wp.canvasX, wp.canvasY);
+    });
+    ctx.stroke();
+    ctx.setLineDash([]);
+
+    // Draw Pedestrian P-01 Marker
+    ctx.fillStyle = 'rgba(245, 158, 11, 0.3)';
+    ctx.beginPath();
+    ctx.arc(pedX, pedY, 12, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.fillStyle = '#fbbf24';
+    ctx.beginPath();
+    ctx.arc(pedX, pedY, 7, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.strokeStyle = '#ffffff';
+    ctx.lineWidth = 1.5;
+    ctx.stroke();
+
+    ctx.fillStyle = '#fbbf24';
+    ctx.font = 'bold 9px monospace';
+    ctx.textAlign = 'left';
+    ctx.fillText('P-01 (1.2m/s)', pedX - 15, pedY - 14);
+
+    // Draw 6 Waypoints
+    pedWaypointsData.forEach(wp => {
+      const isHov = hoveredPedWaypoint === wp.num;
+      const r = wp.isFinal ? 5 : (isHov ? 5.5 : 4);
+
+      // Outer glow
+      ctx.fillStyle = isHov ? 'rgba(255, 255, 255, 0.4)' : `${wp.color}44`;
+      ctx.beginPath();
+      ctx.arc(wp.canvasX, wp.canvasY, r + 3.5, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Waypoint dot
+      ctx.fillStyle = wp.color;
+      ctx.strokeStyle = '#ffffff';
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      ctx.arc(wp.canvasX, wp.canvasY, r, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+
+      // Waypoint label
+      ctx.fillStyle = isHov ? '#ffffff' : '#cbd5e1';
+      ctx.font = isHov ? 'bold 9px monospace' : '8px monospace';
+      ctx.textAlign = 'center';
+      const labelY = (wp.num % 2 === 0) ? wp.canvasY + 16 : wp.canvasY - 9;
+      ctx.fillText(`+${wp.dt.toFixed(2)}s`, wp.canvasX, labelY);
+    });
+
+    // Tooltip for hovered pedestrian waypoint
+    if (hoveredPedWaypoint !== null) {
+      const activeWp = pedWaypointsData.find(w => w.num === hoveredPedWaypoint);
+      if (activeWp) {
+        ctx.fillStyle = 'rgba(15, 23, 42, 0.95)';
+        ctx.strokeStyle = activeWp.color;
+        ctx.lineWidth = 1;
+        const boxX = Math.min(280, Math.max(10, activeWp.canvasX - 75));
+        const boxY = 85;
+        roundRect(ctx, boxX, boxY, 155, 46, 4, true, true);
+
+        ctx.fillStyle = activeWp.color;
+        ctx.font = 'bold 9px monospace';
+        ctx.textAlign = 'left';
+        ctx.fillText(`PED WAYPOINT #${activeWp.num} (+${activeWp.dt.toFixed(2)}s)`, boxX + 8, boxY + 14);
+
+        ctx.fillStyle = '#f1f5f9';
+        ctx.font = '9px monospace';
+        ctx.fillText(`Coords: (${activeWp.simX.toFixed(1)}, ${activeWp.simY.toFixed(1)}) px`, boxX + 8, boxY + 27);
+        ctx.fillText(`Risk: ${activeWp.status}`, boxX + 8, boxY + 39);
+      }
+    }
+  }
+
+  // Interactive hover inspection on Pedestrian Canvas
+  const pedCanvas = document.getElementById('pedestrianCanvas');
+  if (pedCanvas) {
+    pedCanvas.addEventListener('mousemove', (e) => {
+      const rect = pedCanvas.getBoundingClientRect();
+      const mouseX = e.clientX - rect.left;
+      const mouseY = e.clientY - rect.top;
+
+      let found = null;
+      pedWaypointsData.forEach(wp => {
+        const dx = mouseX - wp.canvasX;
+        const dy = mouseY - wp.canvasY;
+        if (Math.hypot(dx, dy) <= 16) {
+          found = wp.num;
+        }
+      });
+
+      if (found !== hoveredPedWaypoint) {
+        hoveredPedWaypoint = found;
+        renderPedestrianCanvas();
+      }
+    });
+
+    pedCanvas.addEventListener('mouseleave', () => {
+      if (hoveredPedWaypoint !== null) {
+        hoveredPedWaypoint = null;
+        renderPedestrianCanvas();
+      }
+    });
+  }
+
+  // ───────────────────────────────────────────────────────────────────────────
   // 7. Sticky Sub-Navigation & Scroll Spy
   // ───────────────────────────────────────────────────────────────────────────
 
@@ -908,12 +1203,14 @@
   // Window resize handler for canvas & charts
   window.addEventListener('resize', () => {
     renderTrajectoryCanvas();
+    renderPedestrianCanvas();
   });
 
   // Initialize on load
   document.addEventListener('DOMContentLoaded', () => {
     loadData();
     renderTrajectoryCanvas();
+    renderPedestrianCanvas();
   });
 })();
 

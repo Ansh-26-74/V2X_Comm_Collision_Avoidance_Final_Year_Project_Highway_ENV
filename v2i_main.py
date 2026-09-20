@@ -84,6 +84,7 @@ def main() -> None:
         road_width=renderer.ROAD_WIDTH,
         stop_line_dist=renderer.STOP_LINE_DIST,
         ai_predictor=None,
+        enable_v2p=True,
     )
     traffic_manager.ai_loading = True
 
@@ -155,8 +156,8 @@ def main() -> None:
                     logger.info(f"[USER] Simulation {state_str}")
                 elif event.key == pygame.K_i:
                     show_ai = not show_ai
-                    state_str = "ENABLED" if show_ai else "DISABLED"
-                    logger.info(f"[USER] AI Visualization {state_str}")
+                    state_str = "DETAILED" if show_ai else "SIMPLIFIED"
+                    logger.info(f"[USER] HUD Detail Level: {state_str}")
                 elif event.key == pygame.K_r:
                     random.seed(42)
                     signal_controller.reset()
@@ -210,7 +211,8 @@ def main() -> None:
             )
 
             # Phase 8: Authoritative emergency clearance event consumption
-            if traffic_manager.ambulance_cleared_events and signal_controller.current_phase == CyclePhase.EMERGENCY_SOUTH_GREEN:
+            if traffic_manager.ambulance_cleared_events and signal_controller.current_phase in (CyclePhase.EMERGENCY_SOUTH_GREEN, CyclePhase.SOUTH_GREEN):
+                traffic_manager.ambulance_cleared_events.pop(0)
                 signal_controller.notify_ambulance_cleared("AMB-01")
 
             # Deliver in-flight packets that have reached their latency delivery time
@@ -278,7 +280,7 @@ def main() -> None:
             civilian_vehicles=traffic_manager.vehicles,
             font_small=font_small,
             font_timer=font_timer,
-            show_ai=show_ai,
+            show_ai=True,
             traffic_manager=traffic_manager,
         )
 
@@ -289,6 +291,9 @@ def main() -> None:
         # 5. Emergency Vehicle AMB-01 (Phase 3, 4, 5, 7, 9)
         if traffic_manager.ambulance is not None:
             renderer.draw_ambulance(screen, traffic_manager.ambulance, font_small, font_timer, dt)
+
+        # Phase 14 Step 2: Connected Pedestrian P-01 (VRU)
+        renderer.draw_pedestrian(screen, traffic_manager.pedestrian, font_small, traffic_manager.ambulance)
 
         # 6. Four traffic signal heads (North, South, East, West) with glow & badges
         renderer.draw_all_signals(screen, signal_controller, font_small, font_timer)
