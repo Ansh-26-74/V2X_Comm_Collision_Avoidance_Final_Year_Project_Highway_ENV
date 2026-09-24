@@ -8,7 +8,7 @@ Usage:
 
 Controls:
     [1] or click   → Start V2V Overtaking Collision-Avoidance
-    [2] or click   → Start V2I Intersection Collision-Avoidance
+    [2] or click   → Start V2I + V2V + V2P Integrated Smart Intersection
     [ESC] / [Q]    → Quit
 """
 
@@ -21,7 +21,7 @@ import pygame
 # ─────────────────────────────────────────────────────────────────────────────
 # Visual constants
 # ─────────────────────────────────────────────────────────────────────────────
-W, H           = 700, 480
+W, H           = 760, 550
 FPS            = 60
 
 C_BG_TOP       = (8,  18,  45)
@@ -40,7 +40,7 @@ C_BTN_BORDER   = (80, 200, 140)
 C_BTN_BORDER2  = (60, 140, 255)
 C_BADGE_V2V    = (60,  200,  80)
 C_BADGE_V2I    = (60,  140, 255)
-C_DIM          = (120, 120, 140)
+C_DIM          = (140, 150, 175)
 
 
 # ─────────────────────────────────────────────────────────────────────────────
@@ -104,31 +104,30 @@ class ScenarioButton:
         screen.blit(surf, r.topleft)
 
         # Glow border
-        glow_intensity = int(100 + 155 * self._glow)
         border_col = tuple(min(255, int(c * (0.5 + 0.5 * self._glow)))
                            for c in self.border_col)
-        pygame.draw.rect(screen, border_col, r, 3, border_radius=10)
+        pygame.draw.rect(screen, border_col, r, 2, border_radius=10)
 
         # Badge (V2V / V2I)
-        badge_r = pygame.Rect(r.x + 14, r.y + 14, 72, 32)
+        badge_r = pygame.Rect(r.x + 20, r.y + 16, 68, 28)
         pygame.draw.rect(screen, self.badge_col, badge_r, border_radius=6)
         badge_txt = font_md.render(self.badge_text, True, (10, 10, 20))
-        screen.blit(badge_txt, (badge_r.x + badge_r.w // 2 - badge_txt.get_width() // 2,
-                                badge_r.y + badge_r.h // 2 - badge_txt.get_height() // 2))
+        screen.blit(badge_txt, (badge_r.centerx - badge_txt.get_width() // 2,
+                                badge_r.centery - badge_txt.get_height() // 2))
 
         # Key hint [1] / [2]
         hint = font_md.render(self.key_hint, True, C_YELLOW)
-        screen.blit(hint, (r.right - hint.get_width() - 14, r.y + 18))
+        screen.blit(hint, (r.right - hint.get_width() - 20, r.y + 20))
 
         # Label
         lbl = font_lg.render(self.label, True,
                               C_WHITE if not self.hovered else C_YELLOW)
-        screen.blit(lbl, (r.x + 14, r.y + 56))
+        screen.blit(lbl, (r.x + 20, r.y + 54))
 
         # Description lines
         for i, line in enumerate(self.description):
             dl = font_sm.render(line, True, C_DIM if not self.hovered else C_WHITE)
-            screen.blit(dl, (r.x + 14, r.y + 100 + i * 22))
+            screen.blit(dl, (r.x + 20, r.y + 88 + i * 22))
 
     def is_clicked(self, event) -> bool:
         if event.type == pygame.MOUSEBUTTONDOWN and event.button == 1:
@@ -160,14 +159,17 @@ def main() -> None:
     pygame.display.set_caption("V2X Collision-Avoidance Demonstration")
     clock  = pygame.time.Clock()
 
-    font_title = pygame.font.SysFont("consolas", 30, bold=True)
-    font_sub   = pygame.font.SysFont("consolas", 16)
-    font_lg    = pygame.font.SysFont("consolas", 19, bold=True)
-    font_md    = pygame.font.SysFont("consolas", 17, bold=True)
-    font_sm    = pygame.font.SysFont("consolas", 15)
+    font_title = pygame.font.SysFont("consolas", 26, bold=True)
+    font_sub   = pygame.font.SysFont("consolas", 15)
+    font_lg    = pygame.font.SysFont("consolas", 18, bold=True)
+    font_md    = pygame.font.SysFont("consolas", 16, bold=True)
+    font_sm    = pygame.font.SysFont("consolas", 14)
+
+    card_w = W - 100
+    card_h = 166
 
     btn_v2v = ScenarioButton(
-        rect=(60, 165, W - 120, 130),
+        rect=(50, 112, card_w, card_h),
         label="V2V  Overtaking Collision-Avoidance",
         badge_text="V2V",
         badge_col=C_BADGE_V2V,
@@ -182,16 +184,16 @@ def main() -> None:
     )
 
     btn_v2i = ScenarioButton(
-        rect=(60, 315, W - 120, 130),
-        label="V2I + V2V  Integrated Smart Intersection",
+        rect=(50, 300, card_w, card_h),
+        label="V2I + V2V + V2P  Integrated Smart Intersection",
         badge_text="V2X",
         badge_col=C_BADGE_V2I,
         border_col=C_BTN_BORDER2,
         bg_col=C_BTN_V2I,
         description=[
-            "Dual-Layer V2X: Infrastructure Preemption + Vehicle-to-Vehicle Safety.",
-            "V2I: AMB-01 requests emergency preemption → RSU grants South GREEN.",
-            "V2V: Lead hazard → critical TTC → AMB-01 safe evasive lane change.",
+            "Triple-Layer V2X: Infrastructure (V2I) + Vehicle (V2V) + Pedestrian (V2P).",
+            "V2I: AMB-01 emergency preemption · V2V: Lead hazard evasive lane change.",
+            "V2P: Crosswalk pedestrian conflict → predictive braking / yielding.",
         ],
         key_hint="[2]",
     )
@@ -231,20 +233,20 @@ def main() -> None:
 
         # Title block
         title = font_title.render("V2X COLLISION-AVOIDANCE DEMONSTRATION", True, C_TITLE)
-        screen.blit(title, (W // 2 - title.get_width() // 2, 30))
+        screen.blit(title, (W // 2 - title.get_width() // 2, 24))
         sub = font_sub.render("Select a scenario to run", True, C_SUBTITLE)
-        screen.blit(sub, (W // 2 - sub.get_width() // 2, 70))
+        screen.blit(sub, (W // 2 - sub.get_width() // 2, 58))
 
         # Separator
-        pygame.draw.line(screen, C_BORDER, (60, 100), (W - 60, 100), 1)
+        pygame.draw.line(screen, C_BORDER, (50, 90), (W - 50, 90), 1)
 
         # Buttons
         btn_v2v.draw(screen, font_lg, font_md, font_sm)
         btn_v2i.draw(screen, font_lg, font_md, font_sm)
 
         # Footer
-        foot = font_sm.render(footer, True, C_DIM)
-        screen.blit(foot, (W // 2 - foot.get_width() // 2, H - 30))
+        foot = font_sm.render(footer, True, (150, 165, 190))
+        screen.blit(foot, (W // 2 - foot.get_width() // 2, 498))
 
         pygame.display.flip()
 
