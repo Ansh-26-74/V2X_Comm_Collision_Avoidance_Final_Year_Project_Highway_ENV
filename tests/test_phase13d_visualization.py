@@ -432,6 +432,45 @@ class TestPhase13DVisualization(unittest.TestCase):
             font_small=self.font_small,
             signal_controller=self.signal,
         )
+    def test_13_north_vehicle_c4_trajectory_suppressed(self):
+        """Vehicle C4 / North approach vehicles must NOT have their predicted trajectory rendered."""
+        from ai.intersection_ai import AIPredictionResult, TrajectoryWaypoint
+        from v2i.traffic_manager import CivilianVehicle
+
+        c4 = CivilianVehicle(
+            vehicle_id="C04",
+            approach="NORTH",
+            x=560.0,
+            y=150.0,
+            speed=90.0,
+        )
+        self.tm.vehicles.append(c4)
+
+        amb = self.tm.ambulance
+        wps = [TrajectoryWaypoint(x=560.0, y=150.0 + i * 20.0, horizon_offset_s=(i + 1) * 0.25) for i in range(6)]
+        amb.latest_ai_prediction = AIPredictionResult(
+            sender_id="C04",
+            prediction_available=True,
+            waypoints=wps,
+            predicted_conflict=False,
+            ai_risk_state="PREDICTED_SAFE",
+        )
+
+        # Clear screen to black
+        self.screen.fill((0, 0, 0))
+        renderer.draw_ai_trajectory(
+            screen=self.screen,
+            ambulance=amb,
+            civilian_vehicles=self.tm.vehicles,
+            font_small=self.font_small,
+            font_timer=self.font_normal,
+            show_ai=True,
+        )
+
+        # The screen should remain entirely black because C04 trajectory is suppressed
+        # No non-black pixels drawn
+        surf_array = pygame.surfarray.array3d(self.screen)
+        self.assertEqual(surf_array.max(), 0, "No pixels should be drawn for C04 / North approach trajectory")
 
 
 if __name__ == "__main__":

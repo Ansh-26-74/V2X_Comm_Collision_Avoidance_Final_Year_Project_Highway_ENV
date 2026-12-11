@@ -5,8 +5,13 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>AI-Based Collision Avoidance System Using V2X Communication — Technical Research Dashboard</title>
   <link rel="stylesheet" href="styles.css">
-  <!-- Chart.js from CDN with graceful SVG fallback -->
-  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <!-- Chart.js: Local bundle prioritized for 100% offline reliability with CDN fallback -->
+  <script src="chart.umd.min.js"></script>
+  <script>
+    if (typeof Chart === 'undefined') {
+      document.write('<script src="https://cdn.jsdelivr.net/npm/chart.js"><\/script>');
+    }
+  </script>
 </head>
 <body>
   <div class="dashboard-container" id="dashboardContainer">

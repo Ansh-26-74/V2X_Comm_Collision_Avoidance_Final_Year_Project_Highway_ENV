@@ -199,10 +199,10 @@ class TestPhase6SafePreemption(unittest.TestCase):
     # Test 8: Emergency South Green States
     # ─────────────────────────────────────────────────────────────────────────
     def test_08_emergency_south_green_states(self):
-        """In EMERGENCY_SOUTH_GREEN: South is GREEN, East and West are RED."""
+        """In EMERGENCY_SOUTH_GREEN: South is GREEN, North, East and West are RED."""
         self.signal.current_phase = CyclePhase.EMERGENCY_SOUTH_GREEN
         self.assertEqual(self.signal.get_signal("SOUTH"), SignalState.GREEN)
-        self.assertEqual(self.signal.get_signal("NORTH"), SignalState.GREEN)
+        self.assertEqual(self.signal.get_signal("NORTH"), SignalState.RED)
         self.assertEqual(self.signal.get_signal("EAST"), SignalState.RED)
         self.assertEqual(self.signal.get_signal("WEST"), SignalState.RED)
 

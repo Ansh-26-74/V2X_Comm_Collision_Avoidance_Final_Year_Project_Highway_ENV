@@ -221,10 +221,250 @@
 
   function renderCharts(data) {
     if (window.Chart) {
-      renderChartJS(data);
-    } else {
-      renderSVGFallback(data);
+      try {
+        renderChartJS(data);
+        return;
+      } catch (err) {
+        console.warn('[Dashboard] Chart.js rendering failed, falling back to native Canvas renderer:', err);
+      }
     }
+    renderCanvasFallback(data);
+  }
+
+  function renderCanvasFallback(data) {
+    console.info('[Dashboard] Rendering high-fidelity Canvas fallback for all 4 charts.');
+    const s = data.summary;
+    const baseTrials = data.baseline_trials;
+    const v2iTrials = data.v2i_trials;
+
+    // Helper: Setup High-DPI Canvas
+    function setupCanvas(id, defaultH = 260) {
+      const cvs = document.getElementById(id);
+      if (!cvs) return null;
+      const rect = cvs.getBoundingClientRect();
+      const w = Math.max(rect.width || cvs.parentElement?.clientWidth || 500, 320);
+      const h = Math.max(rect.height || defaultH, 200);
+      const dpr = window.devicePixelRatio || 1;
+      cvs.width = w * dpr;
+      cvs.height = h * dpr;
+      cvs.style.width = `${w}px`;
+      cvs.style.height = `${h}px`;
+      const ctx = cvs.getContext('2d');
+      ctx.scale(dpr, dpr);
+      ctx.clearRect(0, 0, w, h);
+      return { cvs, ctx, w, h };
+    }
+
+    // 1. Fallback for mainComparisonChart (Grouped Bar Chart)
+    const main = setupCanvas('mainComparisonChart', 280);
+    if (main) {
+      const { ctx, w, h } = main;
+      const padL = 60, padR = 30, padT = 35, padB = 45;
+      const plotW = w - padL - padR;
+      const plotH = h - padT - padB;
+      const maxVal = 14;
+
+      // Draw Y-axis grid
+      ctx.font = '11px sans-serif';
+      ctx.fillStyle = '#64748b';
+      ctx.textAlign = 'right';
+      ctx.textBaseline = 'middle';
+      for (let v = 0; v <= maxVal; v += 2) {
+        const y = padT + plotH - (v / maxVal) * plotH;
+        ctx.strokeStyle = 'rgba(255, 255, 255, 0.06)';
+        ctx.lineWidth = 1;
+        ctx.beginPath();
+        ctx.moveTo(padL, y); ctx.lineTo(w - padR, y);
+        ctx.stroke();
+        ctx.fillText(v + 's', padL - 8, y);
+      }
+
+      const categories = [
+        { label: 'Total Travel Time', base: s.travel_time.baseline.mean, v2i: s.travel_time.v2i.mean },
+        { label: 'Signal Waiting Time', base: s.signal_wait_time.baseline.mean, v2i: s.signal_wait_time.v2i.mean },
+        { label: 'Intersection Clearance', base: s.clearance_time.baseline.mean, v2i: s.clearance_time.v2i.mean },
+      ];
+
+      const groupW = plotW / categories.length;
+      const barW = Math.min(groupW * 0.32, 48);
+
+      categories.forEach((cat, idx) => {
+        const groupCenterX = padL + idx * groupW + groupW / 2;
+        const bX = groupCenterX - barW - 4;
+        const vX = groupCenterX + 4;
+
+        const bH = (cat.base / maxVal) * plotH;
+        const vH = (cat.v2i / maxVal) * plotH;
+
+        // Baseline bar (gray)
+        ctx.fillStyle = 'rgba(148, 163, 184, 0.7)';
+        ctx.fillRect(bX, padT + plotH - bH, barW, bH);
+        ctx.fillStyle = '#cbd5e1';
+        ctx.textAlign = 'center';
+        ctx.fillText(cat.base.toFixed(2) + 's', bX + barW / 2, padT + plotH - bH - 6);
+
+        // V2I bar (cyan)
+        ctx.fillStyle = 'rgba(6, 182, 212, 0.85)';
+        ctx.fillRect(vX, padT + plotH - vH, barW, vH);
+        ctx.fillStyle = '#38bdf8';
+        ctx.fillText(cat.v2i.toFixed(2) + 's', vX + barW / 2, padT + plotH - vH - 6);
+
+        // Category label
+        ctx.fillStyle = '#94a3b8';
+        ctx.font = '11px sans-serif';
+        ctx.fillText(cat.label, groupCenterX, h - padB + 18);
+      });
+    }
+
+    // 2. Fallback for trialTravelTimeChart
+    const trialTT = setupCanvas('trialTravelTimeChart', 260);
+    if (trialTT) {
+      const { ctx, w, h } = trialTT;
+      const padL = 45, padR = 20, padT = 30, padB = 40;
+      const plotW = w - padL - padR;
+      const plotH = h - padT - padB;
+      const maxVal = 16;
+
+      ctx.font = '10px sans-serif';
+      ctx.fillStyle = '#64748b';
+      ctx.textAlign = 'right';
+      ctx.textBaseline = 'middle';
+      for (let v = 0; v <= maxVal; v += 4) {
+        const y = padT + plotH - (v / maxVal) * plotH;
+        ctx.strokeStyle = 'rgba(255, 255, 255, 0.05)';
+        ctx.lineWidth = 1;
+        ctx.beginPath();
+        ctx.moveTo(padL, y); ctx.lineTo(w - padR, y);
+        ctx.stroke();
+        ctx.fillText(v + 's', padL - 6, y);
+      }
+
+      const numTrials = baseTrials.length;
+      const groupW = plotW / numTrials;
+      const barW = Math.max(groupW * 0.35, 6);
+
+      baseTrials.forEach((bt, i) => {
+        const vt = v2iTrials[i] || {};
+        const gX = padL + i * groupW + groupW / 2;
+        const bX = gX - barW - 1;
+        const vX = gX + 1;
+
+        const bH = ((bt.total_travel_time || 0) / maxVal) * plotH;
+        const vH = ((vt.total_travel_time || 0) / maxVal) * plotH;
+
+        ctx.fillStyle = 'rgba(148, 163, 184, 0.65)';
+        ctx.fillRect(bX, padT + plotH - bH, barW, bH);
+
+        ctx.fillStyle = 'rgba(6, 182, 212, 0.8)';
+        ctx.fillRect(vX, padT + plotH - vH, barW, vH);
+
+        ctx.fillStyle = '#94a3b8';
+        ctx.textAlign = 'center';
+        ctx.fillText(`T${i + 1}`, gX, h - padB + 16);
+      });
+    }
+
+    // 3. Fallback for trialSignalWaitChart
+    const trialSW = setupCanvas('trialSignalWaitChart', 260);
+    if (trialSW) {
+      const { ctx, w, h } = trialSW;
+      const padL = 45, padR = 20, padT = 30, padB = 40;
+      const plotW = w - padL - padR;
+      const plotH = h - padT - padB;
+      const maxVal = 10;
+
+      ctx.font = '10px sans-serif';
+      ctx.fillStyle = '#64748b';
+      ctx.textAlign = 'right';
+      ctx.textBaseline = 'middle';
+      for (let v = 0; v <= maxVal; v += 2) {
+        const y = padT + plotH - (v / maxVal) * plotH;
+        ctx.strokeStyle = 'rgba(255, 255, 255, 0.05)';
+        ctx.lineWidth = 1;
+        ctx.beginPath();
+        ctx.moveTo(padL, y); ctx.lineTo(w - padR, y);
+        ctx.stroke();
+        ctx.fillText(v + 's', padL - 6, y);
+      }
+
+      const numTrials = baseTrials.length;
+      const groupW = plotW / numTrials;
+      const barW = Math.max(groupW * 0.35, 6);
+
+      baseTrials.forEach((bt, i) => {
+        const vt = v2iTrials[i] || {};
+        const gX = padL + i * groupW + groupW / 2;
+        const bX = gX - barW - 1;
+        const vX = gX + 1;
+
+        const bH = ((bt.signal_wait_time || 0) / maxVal) * plotH;
+        const vH = ((vt.signal_wait_time || 0) / maxVal) * plotH;
+
+        ctx.fillStyle = 'rgba(148, 163, 184, 0.65)';
+        ctx.fillRect(bX, padT + plotH - bH, barW, bH);
+
+        ctx.fillStyle = 'rgba(56, 189, 248, 0.8)';
+        ctx.fillRect(vX, padT + plotH - vH, barW, vH);
+
+        ctx.fillStyle = '#94a3b8';
+        ctx.textAlign = 'center';
+        ctx.fillText(`T${i + 1}`, gX, h - padB + 16);
+      });
+    }
+
+    // 4. Fallback for aiVsTtcChart (Horizontal timeline)
+    const aiTtc = setupCanvas('aiVsTtcChart', 240);
+    if (aiTtc) {
+      const { ctx, w, h } = aiTtc;
+      const padL = 175, padR = 40, padT = 25, padB = 35;
+      const plotW = w - padL - padR;
+      const plotH = h - padT - padB;
+
+      const events = [
+        { label: '1. AI Predicted Conflict', time: 10.93, color: '#f59e0b', desc: '+0.50s lead window' },
+        { label: '2. Kinematic TTC Critical', time: 11.43, color: '#ef4444', desc: 'TTC <= 2.0s' },
+        { label: '3. Ambulance Evasive Start', time: 11.45, color: '#3b82f6', desc: 'Lane shift initiated' },
+        { label: '4. Lane Maneuver Complete', time: 12.25, color: '#10b981', desc: 'Clearance secured' },
+      ];
+
+      const minT = 10.0, maxT = 13.0;
+
+      // X-axis ticks
+      ctx.font = '10px monospace';
+      ctx.textAlign = 'center';
+      for (let t = minT; t <= maxT; t += 0.5) {
+        const x = padL + ((t - minT) / (maxT - minT)) * plotW;
+        ctx.strokeStyle = 'rgba(255, 255, 255, 0.06)';
+        ctx.beginPath();
+        ctx.moveTo(x, padT); ctx.lineTo(x, padT + plotH);
+        ctx.stroke();
+        ctx.fillStyle = '#64748b';
+        ctx.fillText(t.toFixed(1) + 's', x, padT + plotH + 16);
+      }
+
+      const rowH = plotH / events.length;
+      events.forEach((ev, i) => {
+        const y = padT + i * rowH + rowH / 2;
+        const barLen = Math.max(((ev.time - minT) / (maxT - minT)) * plotW, 10);
+
+        ctx.fillStyle = '#cbd5e1';
+        ctx.font = 'bold 11px sans-serif';
+        ctx.textAlign = 'right';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(ev.label, padL - 12, y);
+
+        ctx.fillStyle = ev.color;
+        ctx.fillRect(padL, y - 10, barLen, 20);
+
+        ctx.fillStyle = '#ffffff';
+        ctx.font = 'bold 10px monospace';
+        ctx.textAlign = 'left';
+        ctx.fillText(`${ev.time.toFixed(2)}s (${ev.desc})`, padL + barLen + 8, y);
+      });
+    }
+
+    renderTrajectoryCanvas();
+    renderPedestrianCanvas();
   }
 
   function renderChartJS(data) {
@@ -455,21 +695,9 @@
     };
   }
 
-  // Graceful SVG fallback if Chart.js is not loaded (e.g. offline)
+  // Graceful Canvas fallback if Chart.js is not loaded (e.g. offline)
   function renderSVGFallback(data) {
-    console.info('[Dashboard] Chart.js not loaded. Rendering responsive SVG fallback.');
-    const s = data.summary;
-
-    const mainContainer = document.getElementById('mainChartContainer');
-    if (mainContainer) {
-      mainContainer.innerHTML = `
-        <div style="padding: 20px; font-family: var(--font-mono); font-size: 12px; color: #94a3b8;">
-          <div style="margin-bottom: 8px;"><strong>Total Travel Time:</strong> Baseline: ${s.travel_time.baseline.mean.toFixed(2)}s | V2I: ${s.travel_time.v2i.mean.toFixed(2)}s (-${s.travel_time.reduction_percent.toFixed(1)}%)</div>
-          <div style="margin-bottom: 8px;"><strong>Signal Waiting Time:</strong> Baseline: ${s.signal_wait_time.baseline.mean.toFixed(2)}s | V2I: ${s.signal_wait_time.v2i.mean.toFixed(2)}s (-${s.signal_wait_time.reduction_percent.toFixed(1)}%)</div>
-          <div><strong>Intersection Clearance:</strong> Baseline: ${s.clearance_time.baseline.mean.toFixed(2)}s | V2I: ${s.clearance_time.v2i.mean.toFixed(2)}s</div>
-        </div>
-      `;
-    }
+    renderCanvasFallback(data);
   }
 
   // ───────────────────────────────────────────────────────────────────────────

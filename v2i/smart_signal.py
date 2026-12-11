@@ -211,7 +211,7 @@ class SmartTrafficSignal:
             return SignalState.RED
 
         elif self._current_phase == CyclePhase.EMERGENCY_SOUTH_GREEN:
-            if app in ("NORTH", "SOUTH"):
+            if app == "SOUTH":
                 return SignalState.GREEN
             return SignalState.RED
 

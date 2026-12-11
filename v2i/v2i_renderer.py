@@ -925,6 +925,10 @@ def draw_ai_trajectory(
                 target_veh = v
                 break
 
+    # Do not display predicted trajectory for vehicle C4 or vehicles approaching from North to South
+    if target_id in ("C04", "C-04", "C4") or (target_veh is not None and target_veh.approach == "NORTH"):
+        return
+
     # Determine visual styling based on genuine AI conflict prediction
     is_conflict = getattr(pred, "predicted_conflict", False)
     if is_conflict:
@@ -1422,6 +1426,8 @@ def draw_ai_hud_card(
     if not v2v_threat_id and amb and getattr(amb, "latest_v2v_threat", None):
         v2v_threat_id = amb.latest_v2v_threat.sender_id
     tracked_veh = getattr(pred, "sender_id", None) or v2v_threat_id or "C-01"
+    if tracked_veh in ("C04", "C-04", "C4"):
+        tracked_veh = "C-01"
 
     # History sample count
     history_count = 0

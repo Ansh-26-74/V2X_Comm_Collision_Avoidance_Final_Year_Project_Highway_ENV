@@ -1393,7 +1393,12 @@ class TrafficManager:
                                 target_id = v2v_msg.sender_id
                                 threat_id = self.ambulance.latest_v2v_threat.sender_id if self.ambulance.latest_v2v_threat else None
 
-                                if target_id == threat_id or threat_id is None or target_id == "C-01" or not self.ambulance.ai_prediction_available:
+                                # Filter out vehicles approaching from North or non-South approaches (e.g. C04 / C4 coming from North)
+                                sender_veh = next((v for v in self.vehicles if v.vehicle_id == target_id), None)
+                                if (sender_veh is not None and sender_veh.approach != "SOUTH") or target_id in ("C04", "C-04", "C4"):
+                                    continue
+
+                                if target_id == threat_id or target_id == "C-01" or (threat_id is None and not self.ambulance.ai_prediction_available):
                                     pred = self.ai_predictor.predict(
                                         sender_id=target_id,
                                         ambulance_pos=(self.ambulance.x, self.ambulance.y),
